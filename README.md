@@ -19,7 +19,7 @@ Uygulamanın kullanıcı gözünden anlatımı (nasıl anlatılır, SSS, gece ak
 **Dashboard (`/dashboard`, giriş gerekli)**
 - İstekler: onayla, reddet, sil, çal. İsteyenlerin notları kartın altında; "Ben de" diyen biri not yazınca istek yeni gelmiş gibi vurgulanır ve ses çalar
 - **Gecenin Instagram kartı**: Sistem'de gece bitince, İstatistik'te "Bu gece / Son gece" altında. Hikâye boyutunda (1080×1920) görsel: tarih, kaç şarkı çalındı, kaç istek, kaç kişi, kaç beğeni, en çok istenen ve en çok beğenilen şarkı. Telefonda "Paylaş" ile doğrudan Instagram'a, bilgisayarda "İndir"
-- Playlist: şarkı başına bugüne kadarki beğeni/beğenmeme (sitede görünenle aynı; gecelik döküm İstatistik'te), filtre ve sıralama
+- Playlist: şarkı başına bugüne kadarki beğeni/beğenmeme (sitede görünenle aynı; gecelik döküm İstatistik'te), filtre ve sıralama. Son alınan liste cihazda saklanır: sayfa açılınca hemen görünür, Spotify o an cevap vermezse kayıtlı liste bir uyarıyla gösterilir ve 5 saniyede bir tekrar denenir (sunucuda yeni açılan bir örneğin önbelleği boşken Spotify'a ulaşamaması dashboard'u boş bırakıyordu)
 - İstatistik: bu gece / tüm zamanlar, saat saat istekler, en çok istenen / beğenilen / çalınan, geçmiş geceler
 - Yorumlar
 - Sistem: tek buton **Geceyi başlat / Geceyi bitir**, altında elle değiştirilebilen anahtarlar (istek alma, oylama, playlist), "Gelişmiş" altında kalıcı silme butonları

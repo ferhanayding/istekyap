@@ -11,25 +11,40 @@ export async function GET() {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
     }
 
-    try {
-        // Beğeni/beğenmeme: bugüne kadarki toplam, ziyaretçinin sitede gördüğüyle aynı
-        // (gecelik döküm İstatistik sekmesinde)
-        const [list, totals] = await Promise.all([tracks(), getVoteTotals()]);
-        const counts = new Map(totals.map((v) => [v.spotify_id, v]));
-
-        const out = list.map((t) => ({
-            id: t.id,
-            name: t.name,
-            artists: t.artists,
-            cover: t.cover,
-            url: t.url,
-            likes: counts.get(t.id)?.likes ?? 0,
-            dislikes: counts.get(t.id)?.dislikes ?? 0,
-        }));
-
-        return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
-    } catch (e) {
+    // Beğeni/beğenmeme: bugüne kadarki toplam, ziyaretçinin sitede gördüğüyle aynı
+    // (gecelik döküm İstatistik sekmesinde). Oylar alınamasa da liste gelsin: sahnede
+    // önemli olan şarkılar.
+    const totals = getVoteTotals().catch((e) => {
         console.error(e);
-        return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
+        return [];
+    });
+
+    let list: Awaited<ReturnType<typeof tracks>>;
+    try {
+        list = await tracks();
+    } catch (e) {
+        // Önbellek boşken (yeni sunucu örneği) Spotify cevap vermezse buraya düşülür.
+        // Dashboard bu cihazda en son aldığı listeyi göstermeye devam eder.
+        console.error(e);
+        return NextResponse.json(
+            { error: "Spotify'dan playlist alınamadı, tekrar deneniyor." },
+            { status: 502 }
+        );
     }
+
+    const counts = new Map((await totals).map((v) => [v.spotify_id, v]));
+    const out = list.map((t) => ({
+        id: t.id,
+        name: t.name,
+        artists: t.artists,
+        album: t.album,
+        cover: t.cover,
+        url: t.url,
+        // "Yeni" etiketi ve "En yeni / En eski eklenen" sıralaması için
+        addedAt: t.addedAt ?? null,
+        likes: counts.get(t.id)?.likes ?? 0,
+        dislikes: counts.get(t.id)?.dislikes ?? 0,
+    }));
+
+    return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
 }

@@ -56,6 +56,38 @@ const EMPTY: Record<Filter, string> = {
 
 const time = (s: Song) => (s.addedAt ? new Date(s.addedAt).getTime() : 0);
 
+// Başarısız olunca daha sık dene
+const RETRY_MS = 5_000;
+
+// Son alınan liste bu cihazda saklanır: sayfa açılınca hemen görünür, Spotify ya da sunucu
+// o an cevap vermezse (sahnede) liste kaybolmaz, arkada tazelenmeye devam eder.
+const SAVED_KEY = "istekyap:dash-playlist";
+type Saved = { songs: Song[]; at: number };
+
+function readSaved(): Saved | null {
+    try {
+        const v = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "null") as Saved | null;
+        return v && Array.isArray(v.songs) && typeof v.at === "number" ? v : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeSaved(songs: Song[]) {
+    try {
+        localStorage.setItem(SAVED_KEY, JSON.stringify({ songs, at: Date.now() }));
+    } catch {
+        // Depolama kapalıysa sessiz geç: liste yine sunucudan gelir
+    }
+}
+
+const savedFmt = new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+});
+
 export default function SongStats({
     nowPlaying,
     played,
@@ -78,6 +110,8 @@ export default function SongStats({
     const [filter, setFilter] = useState<Filter>("all");
     const [sort, setSort] = useState<Sort>("playlist");
     const [error, setError] = useState<string | null>(null);
+    // Gösterilen liste sunucudan değil bu cihazdaki kayıttan geldiyse kaydın zamanı
+    const [savedAt, setSavedAt] = useState<number | null>(null);
     const [now, setNow] = useState(0);
     const router = useRouter();
     const toast = useToast();
@@ -93,26 +127,42 @@ export default function SongStats({
                 router.replace("/login");
                 return;
             }
-            const data: unknown = await res.json();
-            if (!res.ok || !Array.isArray(data)) throw new Error();
+            const data: unknown = await res.json().catch(() => null);
+            if (!res.ok || !Array.isArray(data)) {
+                throw new Error((data as { error?: string } | null)?.error);
+            }
             setSongs(data as Song[]);
+            writeSaved(data as Song[]);
+            setSavedAt(null);
             setNow(Date.now());
             setError(null);
-        } catch {
-            setError("Liste güncellenemedi, tekrar denenecek.");
+        } catch (e) {
+            setError((e as Error).message || "Playlist alınamadı, tekrar deneniyor.");
         }
     }, [router]);
 
+    // Önce bu cihazdaki son liste (anında), sonra sunucudan tazesi
     useEffect(() => {
-        const first = setTimeout(() => load(), 0);
+        const first = setTimeout(() => {
+            const saved = readSaved();
+            if (saved) {
+                setSongs(saved.songs);
+                setSavedAt(saved.at);
+                setNow(Date.now());
+            }
+            void load();
+        }, 0);
+        return () => clearTimeout(first);
+    }, [load]);
+
+    // Normalde 20 saniyede bir, hata varken 5 saniyede bir
+    const failing = error !== null;
+    useEffect(() => {
         const timer = setInterval(() => {
             if (!document.hidden) load();
-        }, POLL_MS);
-        return () => {
-            clearTimeout(first);
-            clearInterval(timer);
-        };
-    }, [load]);
+        }, failing ? RETRY_MS : POLL_MS);
+        return () => clearInterval(timer);
+    }, [load, failing]);
 
     const match = (s: Song, f: Filter) => {
         if (f === "all") return true;
@@ -205,9 +255,35 @@ export default function SongStats({
                 </select>
             </div>
 
+            {/* Sunucu cevap vermiyor ama bu cihazda kayıtlı liste var: o gösteriliyor */}
+            {songs !== null && savedAt !== null && error && (
+                <p
+                    role="status"
+                    className="mb-2 shrink-0 rounded-lg bg-raised px-3 py-2 text-xs font-bold text-muted"
+                >
+                    Spotify&apos;a ulaşılamadı. {savedFmt.format(savedAt)} tarihinde kaydedilen liste
+                    gösteriliyor, arkada tekrar deneniyor. Çalma ve onaylama çalışır.
+                </p>
+            )}
+
             <div className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
                 {songs === null ? (
-                    <LoadingTracks />
+                    error ? (
+                        // Hiç liste yok ve sunucu cevap vermiyor: sonsuz iskelet yerine ne olduğu
+                        <div className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+                            <p>{error}</p>
+                            <p className="mt-1 text-xs text-faint">5 saniyede bir kendiliğinden deneniyor.</p>
+                            <button
+                                type="button"
+                                onClick={() => void load()}
+                                className="mt-3 h-9 rounded-full bg-accent px-4 text-xs font-extrabold text-on-accent transition active:scale-95"
+                            >
+                                Şimdi dene
+                            </button>
+                        </div>
+                    ) : (
+                        <LoadingTracks />
+                    )
                 ) : visible.length === 0 ? (
                     <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
                         {EMPTY[filter]}
