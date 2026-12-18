@@ -3,31 +3,53 @@
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
-import { GAME_TITLE, formatGuess, type GameKind, type GamePlayer, type GameState } from "@/lib/game-types";
+import {
+    GAME_TITLE,
+    MATCH_SIZES,
+    TUG_COLORS,
+    formatGuess,
+    matchPhase,
+    tugScore,
+    type GameKind,
+    type GamePlayer,
+    type GameState,
+    type Match,
+} from "@/lib/game-types";
+import { INSTA_AS_OF, type InstaCategory } from "@/lib/game-insta";
 import { useToast } from "../Toast";
 
-type Listed = { q: string; a: string };
-type DashState = GameState & { used: number[]; questions: Listed[]; usedGuesses: number[]; guesses: Listed[] };
+type DashState = GameState & { left: { quiz: number; closest: number } };
 
 const KIND_LABEL: Record<GameKind, string> = {
     race: "🏇 At yarışı",
     wheel: "🎡 Şans çarkı",
     quiz: "❓ Soru",
     closest: "📏 Kim daha yakın",
+    ten: "⏱️ Tam 10 saniye",
+    tug: "💪 Halat çekme",
 };
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), challenge
-// başlat (her biri en fazla 30 sn), kazananın adı burada büyük görünür. Ziyaretçi tarafı:
-// app/components/game/GameHub.tsx
+// Soru kaynağı: genel kültür ya da Instagram takipçi soruları (kategori)
+type QuizSource = "genel" | InstaCategory;
+const INSTA_LABEL: Record<InstaCategory, string> = {
+    erkek: "📸 Instagram · Futbolcular",
+    kadin: "📸 Instagram · Ünlü kadınlar",
+    karisik: "📸 Instagram · Karışık",
+};
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
+
+// Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
+// başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
 export default function GameDash() {
     const [state, setState] = useState<DashState | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [offset, setOffset] = useState(0);
     const [now, setNow] = useState(0);
     const [busy, setBusy] = useState(false);
-    // Soru seçimi: "" rastgele, yoksa soru numarası
-    const [question, setQuestion] = useState("");
-    const [guessQ, setGuessQ] = useState("");
+    // Soru ve kim daha yakın: kaç soru, soru kaynağı
+    const [count, setCount] = useState<number>(5);
+    const [source, setSource] = useState<QuizSource>("genel");
     const toast = useToast();
 
     const load = useCallback(async () => {
@@ -107,10 +129,16 @@ export default function GameDash() {
     const endsAt = round ? Date.parse(round.endsAt) : 0;
     const counting = running && now > 0 && now < startsAt;
     const firstHome = round?.race?.progress.find((p) => p.finishedAt);
-    const used = new Set(state?.used ?? []);
-    const usedGuesses = new Set(state?.usedGuesses ?? []);
-    const closest = round?.closest;
-    const unit = closest?.unit ? ` ${closest.unit}` : "";
+    const match: Match | undefined = round?.quiz ?? round?.closest;
+    const stepIndex =
+        match && round
+            ? round.status === "finished"
+                ? match.total - 1
+                : matchPhase(Math.max(now, 1), startsAt, match.answerMs, match.total).index
+            : 0;
+    const step = match?.steps[stepIndex];
+    const tug = round?.tug ? tugScore(round.tug) : null;
+    const none = busy || players.length === 0;
 
     return (
         <div className="rounded-lg bg-surface p-4">
@@ -154,11 +182,16 @@ export default function GameDash() {
                         <p className="mt-1 text-xs text-muted">Katılanlar bekleniyor…</p>
                     )}
 
-                    {/* Süren ya da biten challenge */}
+                    {/* Süren ya da biten oyun */}
                     {round && (
                         <div className="mt-3 rounded-lg bg-raised p-3">
                             <p className="flex items-center gap-2 text-sm font-extrabold">
                                 {KIND_LABEL[round.kind]}
+                                {match && (
+                                    <span className="text-xs font-bold text-muted">
+                                        · Soru {stepIndex + 1}/{match.total}
+                                    </span>
+                                )}
                                 <span className="ml-auto text-xs font-bold text-muted">
                                     {round.status === "finished"
                                         ? "Bitti"
@@ -168,49 +201,69 @@ export default function GameDash() {
                                 </span>
                             </p>
 
-                            {round.quiz && (
+                            {/* Soru / kim daha yakın maçı: şu anki soru, cevabı, sıralama */}
+                            {match && step && (
                                 <div className="mt-2 text-sm">
-                                    <p className="font-bold [overflow-wrap:anywhere]">{round.quiz.question}</p>
+                                    <p className="font-bold [overflow-wrap:anywhere]">{step.question}</p>
                                     <p className="mt-1 text-xs text-muted">
                                         Cevap:{" "}
                                         <span className="font-extrabold text-accent">
-                                            {round.quiz.answer !== undefined ? round.quiz.options[round.quiz.answer] : "—"}
+                                            {step.answer === undefined
+                                                ? "—"
+                                                : round.kind === "quiz"
+                                                  ? step.options?.[step.answer]
+                                                  : `${formatGuess(step.answer)}${step.unit ? ` ${step.unit}` : ""}`}
                                         </span>{" "}
-                                        · {round.quiz.answered} kişi cevapladı
+                                        · {step.answered} kişi cevapladı
                                     </p>
                                 </div>
                             )}
-                            {closest && (
-                                <div className="mt-2 text-sm">
-                                    <p className="font-bold [overflow-wrap:anywhere]">{closest.question}</p>
-                                    <p className="mt-1 text-xs text-muted">
-                                        Cevap:{" "}
-                                        <span className="font-extrabold text-accent">
-                                            {closest.answer !== undefined ? `${formatGuess(closest.answer)}${unit}` : "—"}
-                                        </span>{" "}
-                                        · {closest.answered} kişi tahmin etti
-                                    </p>
-                                    {closest.top && closest.top.length > 0 && (
-                                        <ol className="mt-2 space-y-1 text-xs">
-                                            {closest.top.map((x, i) => (
-                                                <li key={x.id} className="flex items-center gap-2">
-                                                    <span>{["🥇", "🥈", "🥉"][i]}</span>
-                                                    {name(byId.get(x.id))}
-                                                    <span className="ml-auto tabular-nums text-muted">
-                                                        {formatGuess(x.guess)}
-                                                        {unit} (fark {formatGuess(x.diff)})
-                                                    </span>
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    )}
-                                </div>
+                            {match && match.board.length > 0 && (
+                                <ol className="mt-2 space-y-0.5 text-xs">
+                                    {match.board.slice(0, 5).map((s, i) => (
+                                        <li key={s.id} className="flex items-center gap-2">
+                                            <span className="w-5 text-right font-extrabold text-faint">{i + 1}.</span>
+                                            {name(byId.get(s.id))}
+                                            <span className="ml-auto tabular-nums text-muted">
+                                                {s.points} puan · averaj {secs(s.spare)}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
                             )}
+
                             {round.race && !round.winner && (
                                 <p className="mt-2 text-sm">
                                     İlk bitiren: {firstHome ? name(byId.get(firstHome.id)) : "henüz yok"}
                                 </p>
                             )}
+
+                            {round.ten && (
+                                <div className="mt-2 text-xs">
+                                    <p className="text-muted">{round.ten.answered} kişi bastı</p>
+                                    {round.ten.top?.map((x, i) => (
+                                        <p key={x.id} className="mt-0.5 flex items-center gap-2">
+                                            <span>{["🥇", "🥈", "🥉"][i]}</span>
+                                            {name(byId.get(x.id))}
+                                            <span className="ml-auto tabular-nums text-muted">
+                                                {(x.guess / 1000).toFixed(2).replace(".", ",")} sn
+                                            </span>
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
+
+                            {round.tug && tug && (
+                                <div className="mt-2 flex justify-between text-xs font-extrabold tabular-nums">
+                                    <span style={{ color: TUG_COLORS.red }}>
+                                        Kırmızı ({round.tug.red.length}) · kişi başı {tug.red.toFixed(1)}
+                                    </span>
+                                    <span style={{ color: TUG_COLORS.blue }}>
+                                        Mavi ({round.tug.blue.length}) · kişi başı {tug.blue.toFixed(1)}
+                                    </span>
+                                </div>
+                            )}
+
                             {round.kind === "wheel" && round.status === "running" && (
                                 <p className="mt-2 text-xs text-muted">Çark herkesin ekranında dönüyor…</p>
                             )}
@@ -238,97 +291,99 @@ export default function GameDash() {
                         </div>
                     )}
 
-                    {/* Challenge başlat */}
+                    {/* Oyun başlat */}
                     {!running && (
                         <>
                             <div className="mt-3 grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    disabled={busy || players.length === 0}
-                                    onClick={() => void act({ action: "start", kind: "race" })}
-                                    className={`${btn} bg-accent text-on-accent`}
-                                >
-                                    {KIND_LABEL.race}
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={busy || players.length === 0}
-                                    onClick={() => void act({ action: "start", kind: "wheel" })}
-                                    className={`${btn} bg-accent text-on-accent`}
-                                >
-                                    {KIND_LABEL.wheel}
-                                </button>
+                                {(["race", "wheel", "ten", "tug"] as const).map((k) => (
+                                    <button
+                                        key={k}
+                                        type="button"
+                                        disabled={none || (k === "tug" && players.length < 2)}
+                                        onClick={() => void act({ action: "start", kind: k })}
+                                        className={`${btn} bg-accent text-on-accent`}
+                                    >
+                                        {KIND_LABEL[k]}
+                                    </button>
+                                ))}
                             </div>
-                            <div className="mt-2 flex gap-2">
-                                <label htmlFor="oyun-soru" className="sr-only">
-                                    Soru
-                                </label>
-                                <select
-                                    id="oyun-soru"
-                                    value={question}
-                                    onChange={(e) => setQuestion(e.target.value)}
-                                    className="h-11 min-w-0 flex-1 rounded-full bg-raised px-3 text-xs font-bold text-ink focus:outline-none"
-                                >
-                                    <option value="" className="bg-surface">
-                                        Rastgele soru ({(state?.questions.length ?? 0) - used.size} sorulmadı)
-                                    </option>
-                                    {state?.questions.map((q, i) => (
-                                        <option key={i} value={i} className="bg-surface">
-                                            {used.has(i) ? "✓ " : ""}
-                                            {i + 1}. {q.q} ({q.a})
+
+                            {/* Soru maçları: kaç soru, hangi sorular */}
+                            <div className="mt-3 rounded-lg bg-raised p-3">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs font-bold text-muted">Soru sayısı</span>
+                                    <div className="ml-auto flex gap-1" role="radiogroup" aria-label="Soru sayısı">
+                                        {MATCH_SIZES.map((n) => (
+                                            <button
+                                                key={n}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={count === n}
+                                                onClick={() => setCount(n)}
+                                                className={`h-8 min-w-10 rounded-full px-3 text-xs font-extrabold ${
+                                                    count === n ? "bg-accent text-on-accent" : "bg-page text-ink"
+                                                }`}
+                                            >
+                                                {n}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <p className="mt-1 text-[11px] text-muted">
+                                    En çok puan alan kazanır; eşitlikte averaj (cevaplarda kalan saniyelerin toplamı).
+                                </p>
+
+                                <div className="mt-2 flex gap-2">
+                                    <label htmlFor="oyun-kaynak" className="sr-only">
+                                        Soru türü
+                                    </label>
+                                    <select
+                                        id="oyun-kaynak"
+                                        value={source}
+                                        onChange={(e) => setSource(e.target.value as QuizSource)}
+                                        className="h-11 min-w-0 flex-1 rounded-full bg-page px-3 text-xs font-bold text-ink focus:outline-none"
+                                    >
+                                        <option value="genel" className="bg-surface">
+                                            Genel kültür ({state?.left.quiz ?? 0} sorulmadı)
                                         </option>
-                                    ))}
-                                </select>
+                                        {(Object.keys(INSTA_LABEL) as InstaCategory[]).map((c) => (
+                                            <option key={c} value={c} className="bg-surface">
+                                                {INSTA_LABEL[c]}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <button
+                                        type="button"
+                                        disabled={none}
+                                        onClick={() =>
+                                            void act({
+                                                action: "start",
+                                                kind: "quiz",
+                                                count,
+                                                ...(source === "genel" ? {} : { insta: source }),
+                                            })
+                                        }
+                                        className={`${btn} shrink-0 bg-accent text-on-accent`}
+                                    >
+                                        {KIND_LABEL.quiz}
+                                    </button>
+                                </div>
+                                {source !== "genel" && (
+                                    <p className="mt-1 text-[11px] text-muted">
+                                        &quot;En çok takipçisi kimin?&quot; Takipçi sayıları {INSTA_AS_OF} verisi.
+                                    </p>
+                                )}
+
                                 <button
                                     type="button"
-                                    disabled={busy || players.length === 0}
-                                    onClick={() =>
-                                        void act({
-                                            action: "start",
-                                            kind: "quiz",
-                                            ...(question === "" ? {} : { question: Number(question) }),
-                                        })
-                                    }
-                                    className={`${btn} shrink-0 bg-accent text-on-accent`}
+                                    disabled={none}
+                                    onClick={() => void act({ action: "start", kind: "closest", count })}
+                                    className={`${btn} mt-2 w-full bg-accent text-on-accent`}
                                 >
-                                    {KIND_LABEL.quiz}
+                                    {KIND_LABEL.closest} ({state?.left.closest ?? 0} sorulmadı)
                                 </button>
                             </div>
-                            <div className="mt-2 flex gap-2">
-                                <label htmlFor="oyun-yakin" className="sr-only">
-                                    Kim daha yakın sorusu
-                                </label>
-                                <select
-                                    id="oyun-yakin"
-                                    value={guessQ}
-                                    onChange={(e) => setGuessQ(e.target.value)}
-                                    className="h-11 min-w-0 flex-1 rounded-full bg-raised px-3 text-xs font-bold text-ink focus:outline-none"
-                                >
-                                    <option value="" className="bg-surface">
-                                        Rastgele ({(state?.guesses.length ?? 0) - usedGuesses.size} sorulmadı)
-                                    </option>
-                                    {state?.guesses.map((q, i) => (
-                                        <option key={i} value={i} className="bg-surface">
-                                            {usedGuesses.has(i) ? "✓ " : ""}
-                                            {i + 1}. {q.q} ({q.a})
-                                        </option>
-                                    ))}
-                                </select>
-                                <button
-                                    type="button"
-                                    disabled={busy || players.length === 0}
-                                    onClick={() =>
-                                        void act({
-                                            action: "start",
-                                            kind: "closest",
-                                            ...(guessQ === "" ? {} : { question: Number(guessQ) }),
-                                        })
-                                    }
-                                    className={`${btn} shrink-0 bg-accent text-on-accent`}
-                                >
-                                    {KIND_LABEL.closest}
-                                </button>
-                            </div>
+
                             {round?.status === "finished" && (
                                 <button
                                     type="button"

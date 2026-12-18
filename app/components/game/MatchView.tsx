@@ -1,0 +1,370 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Check } from "lucide-react";
+import { useT } from "@/lib/i18n";
+import {
+    GUESS_POINTS,
+    formatGuess,
+    matchPhase,
+    parseGuess,
+    stepCloses,
+    stepOpens,
+    type GamePlayer,
+    type GameRound,
+    type GuessResult,
+    type MatchStep,
+    type MyPlayer,
+} from "@/lib/game-types";
+import { useToast } from "../Toast";
+import { PlayerName, RoundShell, Standings, useServerNow } from "./shared";
+
+const LETTERS = ["A", "B", "C", "D"];
+const answerKey = (round: string, step: number) => `istekyap:mac:${round}:${step}`;
+
+// Bu telefondan verilen cevaplar (kapatıp açınca da görünsün)
+function readAnswers(round: string, total: number): Record<number, number> {
+    const out: Record<number, number> = {};
+    try {
+        for (let i = 0; i < total; i++) {
+            const v = sessionStorage.getItem(answerKey(round, i));
+            if (v !== null) out[i] = Number(v);
+        }
+    } catch {
+        // Okunamazsa boş başlar
+    }
+    return out;
+}
+
+// Cevabı gönderir; sunucu saatine göre telefonun saat farkını da döner
+async function postAnswer(
+    kind: "quiz" | "closest",
+    round: string,
+    step: number,
+    value: number
+): Promise<{ offset: number | null }> {
+    const t0 = Date.now();
+    const res = await fetch(kind === "quiz" ? "/api/game/answer" : "/api/game/guess", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kind === "quiz" ? { round, step, choice: value } : { round, step, guess: value }),
+    });
+    const data = (await res.json().catch(() => null)) as { now?: number; error?: string } | null;
+    if (!res.ok) throw new Error(data?.error ?? "");
+    return { offset: typeof data?.now === "number" ? data.now - (t0 + Date.now()) / 2 : null };
+}
+
+// Soru ve kim daha yakın maçı: 1, 5 ya da 10 soru herkese aynı anda gelir. Soru: doğru cevap
+// 1 puan; kim daha yakın: en yakın üç tahmin 3, 2, 1 puan. Eşit puanda averaj (cevaplarda kalan
+// saniyelerin toplamı) kazanır. Her sorudan sonra doğru cevap ve sıralama görünür.
+export default function MatchView({
+    round,
+    players,
+    me,
+    offset,
+    onClock,
+    onClose,
+}: {
+    round: GameRound;
+    players: GamePlayer[];
+    me: MyPlayer | null;
+    offset: number;
+    onClock: (offset: number) => void;
+    onClose: () => void;
+}) {
+    const t = useT();
+    const toast = useToast();
+    const now = useServerNow(offset);
+    const kind = round.kind === "closest" ? "closest" : "quiz";
+    const match = round[kind] ?? { total: 1, answerMs: 15_000, steps: [], board: [] };
+    const [answers, setAnswers] = useState<Record<number, number>>(() => readAnswers(round.id, match.total));
+    const [sending, setSending] = useState(false);
+    const [text, setText] = useState({ step: -1, value: "" });
+
+    const startsAt = Date.parse(round.startsAt);
+    const finished = round.status === "finished";
+    const live = matchPhase(Math.max(now, 1), startsAt, match.answerMs, match.total);
+    const index = finished ? match.total - 1 : live.index;
+    const phase = finished ? "reveal" : now === 0 ? "countdown" : live.phase;
+    const step: MatchStep | undefined = match.steps[index];
+    const opens = stepOpens(startsAt, index, match.answerMs);
+    const closes = stepCloses(startsAt, index, match.answerMs);
+    const open = phase === "open" && !!step;
+    const left = Math.max(0, closes - now);
+    const mine = answers[index];
+    const answered = mine !== undefined;
+    const revealed = step?.answer !== undefined && phase === "reveal";
+    const byId = new Map(players.map((p) => [p.id, p]));
+    const unit = step?.unit ? ` ${step.unit}` : "";
+    const show = (n: number) => `${formatGuess(n)}${unit}`;
+    const typedRaw = text.step === index ? text.value : "";
+    const typed = parseGuess(typedRaw);
+
+    async function answer(value: number) {
+        if (!me || answered || sending || !open) return;
+        const at = index;
+        setSending(true);
+        setAnswers((a) => ({ ...a, [at]: value }));
+        try {
+            const { offset: o } = await postAnswer(kind, round.id, at, value);
+            if (o !== null) onClock(o);
+            try {
+                sessionStorage.setItem(answerKey(round.id, at), String(value));
+            } catch {
+                // Saklanamazsa sadece kapatıp açınca işaret görünmez
+            }
+        } catch (e) {
+            setAnswers((a) => {
+                const next = { ...a };
+                delete next[at];
+                return next;
+            });
+            toast.error((e as Error).message || t("Cevap gönderilemedi, tekrar dene."));
+        } finally {
+            setSending(false);
+        }
+    }
+
+    function submitGuess(e: FormEvent) {
+        e.preventDefault();
+        if (typed === null) {
+            toast.error(t("Bir sayı yaz."));
+            return;
+        }
+        void answer(typed);
+    }
+
+    // Bu sorudan aldığım puan (cevap açıklanınca)
+    const myTop = me && step?.top ? step.top.findIndex((x) => x.id === me.id) : -1;
+    const myPoints = !revealed
+        ? null
+        : kind === "quiz"
+          ? answered && mine === step?.answer
+              ? 1
+              : 0
+          : myTop >= 0
+            ? (GUESS_POINTS[myTop] ?? 0)
+            : 0;
+
+    const topRow = (x: GuessResult, i: number) => {
+        const pl = byId.get(x.id);
+        return (
+            <li key={x.id} className="flex items-center gap-2 text-sm">
+                <span className="w-5 shrink-0">{["🥇", "🥈", "🥉"][i]}</span>
+                <span className="min-w-0 flex-1">{pl ? <PlayerName player={pl} me={me?.id === x.id} /> : "?"}</span>
+                <span className="shrink-0 text-right text-xs tabular-nums">
+                    {kind === "quiz" ? (
+                        <span className="text-muted">{(x.ms / 1000).toFixed(2).replace(".", ",")} sn</span>
+                    ) : (
+                        <>
+                            <span className="font-extrabold text-ink">{show(x.guess)}</span>
+                            <span className="block text-muted">
+                                +{GUESS_POINTS[i] ?? 0} · {t("fark {diff}", { diff: formatGuess(x.diff) })}
+                            </span>
+                        </>
+                    )}
+                </span>
+            </li>
+        );
+    };
+
+    const title = kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
+    const nextIn = Math.max(0, Math.ceil((stepOpens(startsAt, index + 1, match.answerMs) - now) / 1000));
+
+    return (
+        <RoundShell
+            title={title}
+            badge={
+                <span className="rounded-full bg-raised px-2.5 py-1 text-xs font-bold tabular-nums text-muted">
+                    {open
+                        ? t("Kalan {s} sn", { s: Math.ceil(left / 1000) })
+                        : t("Soru {i}/{n}", { i: index + 1, n: match.total })}
+                </span>
+            }
+            winner={finished ? round.winner : undefined}
+            meWon={finished && !!me && round.winner?.id === me.id}
+            onClose={onClose}
+        >
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
+                {phase === "countdown" || !step || now < opens ? (
+                    <div className="flex flex-col items-center justify-center py-10 text-center">
+                        <p className="text-sm font-bold text-muted">
+                            {t("Soru {i}/{n}", { i: index + 1, n: match.total })} · {t("Soru geliyor…")}
+                        </p>
+                        {now > 0 && (
+                            <p className="mt-2 text-7xl font-extrabold tabular-nums">
+                                {Math.max(1, Math.ceil((opens - now) / 1000))}
+                            </p>
+                        )}
+                        {index === 0 && match.total > 1 && (
+                            <p className="mt-3 max-w-[300px] text-xs text-muted">
+                                {kind === "quiz"
+                                    ? t("Her doğru 1 puan. Eşit puanda averaj (kalan saniyelerin toplamı) kazanır.")
+                                    : t("Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşit puanda averaj kazanır.")}
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    <>
+                        <p className="text-xs font-bold uppercase tracking-widest text-accent">
+                            {t("Soru {i}/{n}", { i: index + 1, n: match.total })}
+                        </p>
+                        {open && (
+                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
+                                <div
+                                    className="h-full rounded-full bg-accent transition-[width] duration-100 ease-linear"
+                                    style={{ width: `${(left / match.answerMs) * 100}%` }}
+                                />
+                            </div>
+                        )}
+                        <p className="mt-3 text-xl font-extrabold leading-snug [overflow-wrap:anywhere]">{step.question}</p>
+
+                        {/* Soru: şıklar */}
+                        {kind === "quiz" && (
+                            <ul className="mt-4 space-y-2">
+                                {(step.options ?? []).map((o, i) => {
+                                    const correct = revealed && step.answer === i;
+                                    const wrongPick = revealed && mine === i && step.answer !== i;
+                                    const picked = mine === i;
+                                    return (
+                                        <li key={i}>
+                                            <button
+                                                type="button"
+                                                onClick={() => void answer(i)}
+                                                disabled={!me || answered || !open}
+                                                aria-pressed={picked}
+                                                className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left transition enabled:active:scale-[0.98] ${
+                                                    correct
+                                                        ? "bg-accent text-on-accent"
+                                                        : wrongPick
+                                                          ? "bg-danger/25 text-ink"
+                                                          : picked
+                                                            ? "bg-accent/20 text-ink ring-2 ring-accent"
+                                                            : "bg-raised text-ink"
+                                                }`}
+                                            >
+                                                <span
+                                                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
+                                                        correct ? "bg-on-accent/15" : "bg-page/60"
+                                                    }`}
+                                                >
+                                                    {correct ? <Check size={16} strokeWidth={3} /> : LETTERS[i]}
+                                                </span>
+                                                <span className="min-w-0 flex-1 text-base font-bold">
+                                                    {o}
+                                                    {revealed && step.notes?.[i] && (
+                                                        <span className="block text-xs font-bold opacity-75">{step.notes[i]}</span>
+                                                    )}
+                                                </span>
+                                                {revealed && step.counts && (
+                                                    <span className="shrink-0 text-xs font-bold tabular-nums opacity-80">
+                                                        {step.counts[i]}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+
+                        {/* Kim daha yakın: sayı kutusu ya da doğru cevap */}
+                        {kind === "closest" && revealed && (
+                            <div className="mt-4 rounded-2xl bg-accent p-4 text-center text-on-accent">
+                                <p className="text-xs font-bold uppercase tracking-widest opacity-80">{t("Doğru cevap")}</p>
+                                <p className="mt-1 text-3xl font-extrabold tabular-nums [overflow-wrap:anywhere]">
+                                    {show(step.answer!)}
+                                </p>
+                            </div>
+                        )}
+                        {kind === "closest" && open && me && !answered && (
+                            <form onSubmit={submitGuess} className="mt-4">
+                                <div className="flex items-center gap-2 rounded-2xl bg-raised p-2 pl-4 ring-accent focus-within:ring-2">
+                                    <input
+                                        type="text"
+                                        inputMode="decimal"
+                                        autoComplete="off"
+                                        enterKeyHint="send"
+                                        aria-label={t("Tahminini yaz")}
+                                        placeholder={t("Tahminini yaz")}
+                                        value={typedRaw}
+                                        onChange={(e) => setText({ step: index, value: e.target.value.slice(0, 24) })}
+                                        className="h-11 min-w-0 flex-1 bg-transparent text-2xl font-extrabold tabular-nums text-ink placeholder:text-base placeholder:font-bold placeholder:text-faint focus:outline-none"
+                                    />
+                                    {step.unit && <span className="shrink-0 text-sm font-bold text-muted">{step.unit}</span>}
+                                </div>
+                                {typedRaw && (
+                                    <p className="mt-1.5 px-1 text-xs text-muted" aria-live="polite">
+                                        {typed === null ? t("Bir sayı yaz.") : `= ${show(typed)}`}
+                                    </p>
+                                )}
+                                <button
+                                    type="submit"
+                                    disabled={sending || typed === null}
+                                    className="mt-3 h-12 w-full rounded-full bg-accent text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
+                                >
+                                    {t("Gönder")}
+                                </button>
+                            </form>
+                        )}
+                        {kind === "closest" && answered && (
+                            <div className="mt-3 rounded-2xl bg-raised p-3 text-center">
+                                <p className="text-xs font-bold text-muted">{t("Tahminin: {guess}", { guess: show(mine) })}</p>
+                                {revealed && (
+                                    <p className="mt-0.5 text-sm font-extrabold">
+                                        {t("fark {diff}", { diff: formatGuess(Math.abs(mine - step.answer!)) })}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Durum */}
+                        <p className="mt-3 text-center text-xs text-muted" role="status">
+                            {revealed
+                                ? !answered
+                                    ? t("Cevap vermedin.")
+                                    : myPoints
+                                      ? t("+{n} puan!", { n: myPoints })
+                                      : kind === "quiz"
+                                        ? t("Bilemedin.")
+                                        : t("Puan alamadın.")
+                                : !me
+                                  ? t("Cevaplamak için oyuna katıl.")
+                                  : answered
+                                    ? t("Cevabın alındı, sonucu bekle.")
+                                    : open
+                                      ? kind === "quiz"
+                                          ? t("Doğru cevap 1 puan, hızlı olan averajda öne geçer!")
+                                          : t("En yakın 3 tahmin puan alır!")
+                                      : ""}
+                            {" · "}
+                            {t("{n} kişi cevapladı", { n: step.answered })}
+                        </p>
+                        {!finished && phase === "reveal" && index < match.total - 1 && (
+                            <p className="mt-1 text-center text-xs font-bold text-accent">
+                                {t("Sıradaki soru {s} sn sonra", { s: nextIn })}
+                            </p>
+                        )}
+
+                        {revealed && step.top && step.top.length > 0 && (
+                            <ol className="mt-3 space-y-1.5 rounded-2xl bg-surface p-3">
+                                <li className="text-xs font-bold uppercase tracking-widest text-faint">
+                                    {kind === "quiz" ? t("En hızlı doğrular") : t("En yakın tahminler")}
+                                </li>
+                                {step.top.map(topRow)}
+                            </ol>
+                        )}
+                    </>
+                )}
+
+                <Standings
+                    board={match.board}
+                    players={players}
+                    me={me}
+                    title={finished ? t("Sonuç") : t("Sıralama")}
+                    limit={finished ? 10 : 5}
+                />
+            </div>
+        </RoundShell>
+    );
+}

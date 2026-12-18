@@ -320,13 +320,13 @@ export const DICT = {
     "At yarışı": { en: "Horse race", az: "At yarışı" },
     "Yarış bitti": { en: "Race over", az: "Yarış bitdi" },
     "İlk bitiren: {name}": { en: "First home: {name}", az: "İlk bitirən: {name}" },
-    "Atını koşturmak için hızlı hızlı dokun": {
-        en: "Tap fast to make your horse run",
-        az: "Atını qaçırmaq üçün tez-tez toxun",
-    },
     "Hazır ol!": { en: "Get ready!", az: "Hazır ol!" },
     "Bitirdin! 🎉": { en: "You finished! 🎉", az: "Bitirdin! 🎉" },
-    "DOKUN!": { en: "TAP!", az: "TOXUN!" },
+    "SAĞA KAYDIR!": { en: "SWIPE RIGHT!", az: "SAĞA SÜRÜŞDÜR!" },
+    "Atını koşturmak için soldan sağa kaydır": {
+        en: "Swipe left to right to make your horse run",
+        az: "Atını qaçırmaq üçün soldan sağa sürüşdür",
+    },
     // Şans çarkı
     "Şans çarkı": { en: "Wheel of fortune", az: "Bəxt çarxı" },
     "Çark hazırlanıyor…": { en: "Getting the wheel ready…", az: "Çarx hazırlanır…" },
@@ -368,6 +368,67 @@ export const DICT = {
     "Doğru cevap": { en: "Correct answer", az: "Düz cavab" },
     "En yakın tahminler": { en: "Closest guesses", az: "Ən yaxın təxminlər" },
     "En uçuk tahmin": { en: "Wildest guess", az: "Ən uçuq təxmin" },
+    // Soru maçı (1, 5, 10 soru)
+    "Soru {i}/{n}": { en: "Question {i}/{n}", az: "Sual {i}/{n}" },
+    "Her doğru 1 puan. Eşit puanda averaj (kalan saniyelerin toplamı) kazanır.": {
+        en: "Each right answer is 1 point. On a tie, the most time left (added up) wins.",
+        az: "Hər düz cavab 1 xaldır. Xallar bərabərdirsə, qalan saniyələrin cəmi çox olan qalib gəlir.",
+    },
+    "Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşit puanda averaj kazanır.": {
+        en: "The 3 closest guesses on each question get 3, 2, 1 points. On a tie, time left decides.",
+        az: "Hər sualda ən yaxın 3 təxmin 3, 2, 1 xal alır. Xallar bərabərdirsə, qalan vaxt həll edir.",
+    },
+    "Doğru cevap 1 puan, hızlı olan averajda öne geçer!": {
+        en: "Right answer is 1 point, faster answers win ties!",
+        az: "Düz cavab 1 xaldır, tez cavab verən bərabərlikdə öndə olur!",
+    },
+    "En yakın 3 tahmin puan alır!": { en: "The 3 closest guesses score!", az: "Ən yaxın 3 təxmin xal alır!" },
+    "+{n} puan!": { en: ["+{n} point!", "+{n} points!"], az: "+{n} xal!" },
+    "Puan alamadın.": { en: "No points this time.", az: "Bu dəfə xal ala bilmədin." },
+    "Sıradaki soru {s} sn sonra": { en: "Next question in {s}s", az: "Növbəti sual {s} san sonra" },
+    Sıralama: { en: "Standings", az: "Sıralama" },
+    Sonuç: { en: "Final standings", az: "Nəticə" },
+    "{n} puan": { en: ["{n} point", "{n} points"], az: "{n} xal" },
+    "averaj {s} sn": { en: "{s}s left in total", az: "qalan vaxt {s} san" },
+    // Tam 10 saniye
+    "Tam 10 saniye": { en: "Exactly 10 seconds", az: "Düz 10 saniyə" },
+    "Sayaç 3 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!": {
+        en: "The timer shows for 3 seconds, then count in your head. Hit STOP at exactly 10.00!",
+        az: "Sayğac 3 saniyə görünür, sonra ağlında say. Düz 10,00-da DAYAN düyməsinə bas!",
+    },
+    "Sayaç gizlendi, kafandan say! 🤫": { en: "Timer hidden, count in your head! 🤫", az: "Sayğac gizləndi, ağlında say! 🤫" },
+    "DUR!": { en: "STOP!", az: "DAYAN!" },
+    "Bastın! 🤞 Sonuç tur bitince gelecek.": {
+        en: "Pressed! 🤞 Results come when the round ends.",
+        az: "Basdın! 🤞 Nəticə tur bitəndə gələcək.",
+    },
+    "Senin zamanın": { en: "Your time", az: "Sənin vaxtın" },
+    "Basmadın.": { en: "You didn't press.", az: "Basmadın." },
+    "{n} kişi bastı": { en: ["{n} pressed", "{n} pressed"], az: "{n} nəfər basdı" },
+    "10 saniyeye en yakınlar": { en: "Closest to 10 seconds", az: "10 saniyəyə ən yaxınlar" },
+    "En uçuk zaman": { en: "Wildest time", az: "Ən uçuq vaxt" },
+    // Halat çekme
+    "Halat çekme": { en: "Tug of war", az: "Kəndir çəkmə" },
+    Kırmızı: { en: "Red", az: "Qırmızı" },
+    Mavi: { en: "Blue", az: "Mavi" },
+    "Kırmızı takımdasın: ipi SOLA kaydır! ⬅️": {
+        en: "You're on Red: swipe the rope LEFT! ⬅️",
+        az: "Qırmızı komandadasan: kəndiri SOLA sürüşdür! ⬅️",
+    },
+    "Mavi takımdasın: ipi SAĞA kaydır! ➡️": {
+        en: "You're on Blue: swipe the rope RIGHT! ➡️",
+        az: "Mavi komandadasan: kəndiri SAĞA sürüşdür! ➡️",
+    },
+    "kişi başı {n}": { en: "{n} per player", az: "nəfər başına {n}" },
+    "{n} çekiş": { en: ["{n} pull", "{n} pulls"], az: "{n} çəkiş" },
+    "Süre bitti": { en: "Time's up", az: "Vaxt bitdi" },
+    "{team} takım kazandı! 🎉": { en: "{team} team wins! 🎉", az: "{team} komanda qalib gəldi! 🎉" },
+    "Takımın kazandı!": { en: "Your team won!", az: "Komandan qalib gəldi!" },
+    "Kazanan takımın en çok çekeni shot'ı alır.": {
+        en: "The top puller on the winning team gets the shot.",
+        az: "Qalib komandanın ən çox çəkəni şotu alır.",
+    },
+    "Sen: {n} çekiş": { en: ["You: {n} pull", "You: {n} pulls"], az: "Sən: {n} çəkiş" },
     // Oyun: sunucudan gelen mesajlar
     "Şu an açık oyun yok.": { en: "There's no open game right now.", az: "Hazırda açıq oyun yoxdur." },
     "Bu isim alınmış, başka bir isim yaz.": {

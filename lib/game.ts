@@ -5,13 +5,26 @@ import { isBlockedComment } from "@/lib/blocklist";
 import { hasLink } from "@/lib/visitor-types";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
+import { instaQuestions, type InstaCategory } from "@/lib/game-insta";
 import {
     COUNTDOWN_MS,
     GAME_MAX_PLAYERS,
     GUESS_ANSWER_MS,
+    TEN_MAX_MS,
+    TEN_TARGET_MS,
+    TUG_MS,
+    tugCap,
+    tugScore,
     NAME_MAX,
     NAME_MIN,
+    GUESS_POINTS,
     QUIZ_ANSWER_MS,
+    byStanding,
+    stepCloses,
+    stepOpens,
+    type Match,
+    type MatchStep,
+    type Standing,
     RACE_AFTER_FIRST_MS,
     RACE_GOAL,
     RACE_MAX_MS,
@@ -45,16 +58,28 @@ const COLORS = [
 
 type SessionRow = { id: string; status: string; created_at: string };
 type PlayerRow = { device_id: string; player_id: string; name: string; color: string };
-type RoundData = {
-    goal?: number;
-    q?: number;
-    question?: string;
+// Maçın bir sorusu: q listedeki sırası; soru: şıklar ve doğru şık, kim daha yakın: sayı ve birim
+// q: listedeki sıra (Instagram sorularında -1: her seferinde yeniden üretilir); notes: cevapla görünen not
+type StepData = {
+    q: number;
+    question: string;
     options?: string[];
     answer?: number;
-    /** Kim daha yakın: doğru sayı ve birimi */
     value?: number;
     unit?: string;
+    notes?: string[];
+};
+type RoundData = {
+    goal?: number;
+    /** Soru ve kim daha yakın maçı */
+    steps?: StepData[];
+    answerMs?: number;
+    /** Tam 10 saniye: hedef (ms) */
+    value?: number;
     order?: string[];
+    /** Halat çekme takımları */
+    red?: string[];
+    blue?: string[];
     winnerIndex?: number;
     turns?: number;
 };
@@ -75,6 +100,8 @@ type EntryRow = {
     score: number;
     choice: number | null;
     guess?: number | null;
+    /** Maçta kaçıncı soru */
+    step?: number | null;
     answered_at: string | null;
     finished_at: string | null;
 };
@@ -82,6 +109,60 @@ type EntryRow = {
 const ms = (iso: string) => Date.parse(iso);
 const shortId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 const db = supabaseAdmin;
+
+// Oyun saati: bütün zamanlar veritabanının saatine göre. Turu açan ve bitiren sunucu farklı
+// olabilir (canlı site + bilgisayarda çalışan yerel sunucu); saati birkaç dakika kaymış bir
+// makine kendi saatine bakarsa turu başlar başlamaz "süresi doldu" diye bitirirdi. Fark her
+// sunucuda 5 dk'da bir ölçülür (supabase/oyunlar.sql → game_now). Fonksiyon henüz yoksa
+// Supabase cevabının Date başlığından (saniye hassasiyetinde) ölçülür.
+const CLOCK_TTL_MS = 5 * 60_000;
+let clock = { offset: 0, at: 0 };
+let syncing: Promise<void> | null = null;
+
+// Veritabanı saati (ms) ve ölçümün ortası; okunamazsa null
+async function readDbClock(): Promise<{ dbNow: number; mid: number } | null> {
+    const t0 = Date.now();
+    const { data, error } = await db.rpc("game_now");
+    const t1 = Date.now();
+    const dbNow = typeof data === "string" ? Date.parse(data) : NaN;
+    if (!error && Number.isFinite(dbNow)) return { dbNow, mid: (t0 + t1) / 2 };
+
+    const t2 = Date.now();
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/`, {
+        method: "HEAD",
+        headers: { apikey: process.env.SUPABASE_SECRET_KEY ?? "" },
+        cache: "no-store",
+    });
+    const t3 = Date.now();
+    const header = Date.parse(res.headers.get("date") ?? "");
+    // Başlık saniyeyi aşağı yuvarlar: ortalama yarım saniye geride
+    return Number.isFinite(header) ? { dbNow: header + 500, mid: (t2 + t3) / 2 } : null;
+}
+
+async function syncClock() {
+    const read = await readDbClock().catch(() => null);
+    if (!read) {
+        if (clock.at === 0) console.warn("Veritabanı saati okunamadı, sunucu saati kullanılıyor.");
+        clock = { offset: 0, at: Date.now() };
+        return;
+    }
+    const offset = read.dbNow - read.mid;
+    if (Math.abs(offset) > 2000) console.warn(`Sunucu saati veritabanından ${Math.round(offset / 1000)} sn farklı, düzeltiliyor.`);
+    clock = { offset, at: Date.now() };
+}
+
+/** Veritabanı saatiyle şimdiki an (ms) */
+export async function gameNow(): Promise<number> {
+    if (Date.now() - clock.at > CLOCK_TTL_MS) {
+        syncing ??= syncClock()
+            .catch((e) => console.error(e))
+            .finally(() => {
+                syncing = null;
+            });
+        await syncing;
+    }
+    return Date.now() + clock.offset;
+}
 
 export const isGameTableMissing = (e: unknown) => {
     const code = (e as { code?: string } | null)?.code;
@@ -130,7 +211,11 @@ async function rows(fresh = false) {
         if (r.error) throw r.error;
         round = r.data as RoundRow | null;
         // Çoktan biten challenge'ın sonucu artık gösterilmez
-        if (round?.status === "finished" && round.finished_at && Date.now() - ms(round.finished_at) > ROUND_RESULT_MS) {
+        if (
+            round?.status === "finished" &&
+            round.finished_at &&
+            (await gameNow()) - ms(round.finished_at) > ROUND_RESULT_MS
+        ) {
             round = null;
         }
     }
@@ -149,22 +234,26 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
     return (data ?? []) as PlayerRow[];
 }
 
-// guess sütunu sadece "kim daha yakın"da okunur: SQL yeniden çalıştırılmadıysa diğer oyunlar bozulmasın
+// guess ve step sütunları sadece gereken oyunda okunur: SQL yeniden çalıştırılmadıysa diğer
+// oyunlar bozulmasın. Maçta oyuncu başına soru sayısı kadar satır olur.
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
     const cols = "device_id, player_id, score, choice, answered_at, finished_at";
+    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" ? ", guess" : "";
     const { data, error } = await db
         .from("game_entries")
-        .select(kind === "closest" ? `${cols}, guess` : cols)
+        .select(cols + extra)
         .eq("round_id", roundId)
-        .limit(GAME_MAX_PLAYERS + 10);
+        .limit(isMatch(kind) ? (GAME_MAX_PLAYERS + 10) * 10 : GAME_MAX_PLAYERS + 10);
     if (error) throw error;
     return (data ?? []) as unknown as EntryRow[];
 }
 
-// Kim daha yakın: doğru sayıya uzaklığa göre sıralı tahminler (eşitlikte önce gönderen)
-function rankGuesses(round: RoundRow, entries: EntryRow[]): GuessResult[] {
-    const value = round.data.value ?? 0;
-    const start = ms(round.starts_at);
+const isMatch = (kind?: GameKind): kind is "quiz" | "closest" => kind === "quiz" || kind === "closest";
+const answerMsOf = (row: RoundRow) => row.data.answerMs ?? (row.kind === "quiz" ? QUIZ_ANSWER_MS : GUESS_ANSWER_MS);
+
+// Kim daha yakın ve tam 10 saniye: hedefe uzaklığa göre sıralı tahminler (eşitlikte önce gönderen).
+// start: ms'nin ölçüldüğü an (maçta sorunun açılışı)
+function rankGuesses(value: number, start: number, entries: EntryRow[]): GuessResult[] {
     return entries
         .filter((e) => typeof e.guess === "number" && e.answered_at)
         .map((e) => ({
@@ -176,8 +265,39 @@ function rankGuesses(round: RoundRow, entries: EntryRow[]): GuessResult[] {
         .sort((a, b) => a.diff - b.diff || a.ms - b.ms);
 }
 
-// Kazanan: yarışta ilk bitiren (kimse bitiremediyse en çok koşan), soruda en hızlı doğru bilen,
-// kim daha yakında doğru sayıya en yakın tahmin (eşitlikte önce gönderen), çarkta baştan çekilen
+// Maç sıralaması: süresi biten sorulardaki cevaplar. Soru: doğru cevap 1 puan; kim daha yakın:
+// en yakın üç tahmin 3, 2, 1 puan. Eşitlikte averaj: cevaplarda kalan sürelerin toplamı.
+// closed: kaç soru kapandı (baştan itibaren)
+function matchBoard(row: RoundRow, entries: EntryRow[], closed: number): Standing[] {
+    const steps = row.data.steps ?? [];
+    const start = ms(row.starts_at);
+    const answerMs = answerMsOf(row);
+    const board = new Map<string, Standing>();
+    const add = (id: string, points: number, spare: number) => {
+        const s = board.get(id) ?? { id, points: 0, spare: 0, answered: 0 };
+        s.points += points;
+        s.spare += spare;
+        s.answered += 1;
+        board.set(id, s);
+    };
+    for (let i = 0; i < Math.min(closed, steps.length); i++) {
+        const closes = stepCloses(start, i, answerMs);
+        const mine = entries.filter((e) => e.step === i && e.answered_at);
+        const spare = (e: EntryRow) => Math.max(0, closes - ms(e.answered_at!));
+        if (row.kind === "quiz") {
+            for (const e of mine) add(e.player_id, e.choice === steps[i].answer ? 1 : 0, spare(e));
+        } else {
+            const ranked = rankGuesses(steps[i].value ?? 0, stepOpens(start, i, answerMs), mine);
+            const points = new Map(ranked.map((g, r) => [g.id, GUESS_POINTS[r] ?? 0]));
+            for (const e of mine) add(e.player_id, points.get(e.player_id) ?? 0, spare(e));
+        }
+    }
+    return [...board.values()].sort(byStanding);
+}
+
+// Kazanan: yarışta ilk bitiren (kimse bitiremediyse en çok koşan), maçta en çok puan (eşitlikte
+// averaj), tam 10 saniyede 10'a en yakın, halat çekmede kazanan takımın en çok çekeni, çarkta
+// baştan çekilen
 function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
     const d = round.data;
     if (round.kind === "wheel") return d.order?.[d.winnerIndex ?? -1] ?? null;
@@ -187,18 +307,34 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
         )[0];
         return best && best.taps > 0 ? best.id : null;
     }
-    if (round.kind === "closest") return rankGuesses(round, entries)[0]?.id ?? null;
-    const correct = entries
-        .filter((e) => e.choice === d.answer && e.answered_at)
-        .sort((a, b) => ms(a.answered_at!) - ms(b.answered_at!));
-    return correct[0]?.player_id ?? null;
+    if (round.kind === "ten") return rankGuesses(d.value ?? 0, ms(round.starts_at), entries)[0]?.id ?? null;
+    if (round.kind === "tug") {
+        // Kazanan takımın en çok çekeni shot'ı alır (takım skoru kişi başı ortalama)
+        const tug = toTug(d, entries);
+        const { leader } = tugScore(tug);
+        if (!leader) return null;
+        const best = [...tug[leader]].sort((a, b) => (tug.pulls[b] ?? 0) - (tug.pulls[a] ?? 0))[0];
+        return best && (tug.pulls[best] ?? 0) > 0 ? best : null;
+    }
+    const best = matchBoard(round, entries, d.steps?.length ?? 0)[0];
+    return best && best.points > 0 ? best.id : null;
+}
+
+function toTug(d: RoundData, entries: EntryRow[]) {
+    return {
+        red: d.red ?? [],
+        blue: d.blue ?? [],
+        pulls: Object.fromEntries(entries.map((e) => [e.player_id, e.score])),
+    };
 }
 
 // Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir
 async function settle(round: RoundRow): Promise<RoundRow> {
-    if (round.status !== "running" || Date.now() <= ms(round.ends_at)) return round;
+    if (round.status !== "running") return round;
+    const now = await gameNow();
+    if (now <= ms(round.ends_at)) return round;
     const winner = pickWinner(round, round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind));
-    const finishedAt = new Date().toISOString();
+    const finishedAt = new Date(now).toISOString();
     const { data, error } = await db
         .from("game_rounds")
         .update({ status: "finished", finished_at: finishedAt, winner_player_id: winner })
@@ -217,7 +353,59 @@ async function settle(round: RoundRow): Promise<RoundRow> {
     };
 }
 
-function toRound(row: RoundRow, entries: EntryRow[], players: GamePlayer[], reveal: boolean): GameRound {
+// İnternet gecikmesi payı: cevap sorunun kapanışından bu kadar sonra gelse de sayılır. Doğru cevap
+// bu pay bitince açıklanır (açıklanan cevabı görüp göndermek mümkün olmasın).
+const ANSWER_GRACE_MS = 500;
+
+// Maçın sorunun açılmasından en fazla bu kadar önce telefona gider (telefon açılış anına kadar
+// gizler): soru herkeste tam zamanında belirsin
+const STEP_LEAD_MS = 4_000;
+
+// Maç: açılan sorular (gelecekteki sorular gitmez), süresi biten sorunun cevabı ve sıralama.
+// reveal: dashboard açık sorunun cevabını da görür.
+function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolean): Match {
+    const steps = row.data.steps ?? [];
+    const start = ms(row.starts_at);
+    const answerMs = answerMsOf(row);
+    const finished = row.status === "finished";
+    const closed = finished
+        ? steps.length
+        : steps.filter((_, i) => now > stepCloses(start, i, answerMs) + ANSWER_GRACE_MS).length;
+    const out: MatchStep[] = [];
+    for (let i = 0; i < steps.length; i++) {
+        if (!finished && !reveal && now < stepOpens(start, i, answerMs) - STEP_LEAD_MS) break;
+        const sd = steps[i];
+        const mine = entries.filter((e) => e.step === i && e.answered_at);
+        const step: MatchStep = { question: sd.question, answered: mine.length };
+        if (row.kind === "quiz") step.options = sd.options ?? [];
+        else step.unit = sd.unit ?? "";
+        if (i < closed || reveal) {
+            step.answer = row.kind === "quiz" ? sd.answer : sd.value;
+            if (sd.notes) step.notes = sd.notes;
+            const opens = stepOpens(start, i, answerMs);
+            if (row.kind === "quiz") {
+                step.counts = (sd.options ?? []).map((_, k) => mine.filter((e) => e.choice === k).length);
+                step.top = mine
+                    .filter((e) => e.choice === sd.answer)
+                    .map((e) => ({ id: e.player_id, guess: 0, diff: 0, ms: Math.max(0, ms(e.answered_at!) - opens) }))
+                    .sort((a, b) => a.ms - b.ms)
+                    .slice(0, 3);
+            } else {
+                step.top = rankGuesses(sd.value ?? 0, opens, mine).slice(0, GUESS_POINTS.length);
+            }
+        }
+        out.push(step);
+    }
+    return { total: steps.length, answerMs, steps: out, board: matchBoard(row, entries, reveal ? steps.length : closed) };
+}
+
+function toRound(
+    row: RoundRow,
+    entries: EntryRow[],
+    players: GamePlayer[],
+    now: number,
+    reveal: boolean
+): GameRound {
     const byId = new Map(players.map((p) => [p.id, p]));
     const d = row.data;
     const finished = row.status === "finished";
@@ -238,37 +426,15 @@ function toRound(row: RoundRow, entries: EntryRow[], players: GamePlayer[], reve
             ),
         };
     }
-    if (row.kind === "quiz") {
-        const options = d.options ?? [];
-        round.quiz = {
-            question: d.question ?? "",
-            options,
-            answered: entries.filter((e) => e.choice !== null).length,
-        };
-        // Doğru cevap bitmeden ziyaretçiye gitmez (dashboard görür)
+    if (isMatch(row.kind)) round[row.kind] = toMatch(row, entries, now, reveal);
+    if (row.kind === "tug") round.tug = toTug(d, entries);
+    if (row.kind === "ten") {
+        round.ten = { answered: entries.filter((e) => typeof e.guess === "number").length };
+        // Kimin kaçta bastığı bitince görünür (dashboard hemen görür)
         if (finished || reveal) {
-            const start = ms(row.starts_at);
-            round.quiz.answer = d.answer;
-            round.quiz.counts = options.map((_, i) => entries.filter((e) => e.choice === i).length);
-            round.quiz.top = entries
-                .filter((e) => e.choice === d.answer && e.answered_at)
-                .sort((a, b) => ms(a.answered_at!) - ms(b.answered_at!))
-                .slice(0, 3)
-                .map((e) => ({ id: e.player_id, ms: Math.max(0, ms(e.answered_at!) - start) }));
-        }
-    }
-    if (row.kind === "closest") {
-        round.closest = {
-            question: d.question ?? "",
-            unit: d.unit ?? "",
-            answered: entries.filter((e) => typeof e.guess === "number").length,
-        };
-        // Doğru sayı ve tahminler bitmeden ziyaretçiye gitmez (dashboard görür)
-        if (finished || reveal) {
-            const ranked = rankGuesses(row, entries);
-            round.closest.answer = d.value;
-            round.closest.top = ranked.slice(0, 3);
-            if (ranked.length > 3) round.closest.worst = ranked[ranked.length - 1];
+            const ranked = rankGuesses(d.value ?? 0, ms(row.starts_at), entries);
+            round.ten.top = ranked.slice(0, 3);
+            if (ranked.length > 3) round.ten.worst = ranked[ranked.length - 1];
         }
     }
     if (row.kind === "wheel") {
@@ -278,20 +444,20 @@ function toRound(row: RoundRow, entries: EntryRow[], players: GamePlayer[], reve
 }
 
 // Herkese açık durum (reveal: dashboard için sorunun cevabı da)
-export async function getGameState(
-    opts: { fresh?: boolean; reveal?: boolean } = {}
-): Promise<Omit<GameState, "now">> {
+export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } = {}): Promise<GameState> {
     const r = await rows(opts.fresh);
-    if (!r.session) return { session: null, round: null };
+    if (!r.session) return { now: await gameNow(), session: null, round: null };
     const round = r.round ? await settle(r.round) : null;
     const [players, entries] = await Promise.all([
         playersOf(r.session.id),
         round && round.kind !== "wheel" ? entriesOf(round.id, round.kind) : Promise.resolve([] as EntryRow[]),
     ]);
     const pub = players.map((p) => ({ id: p.player_id, name: p.name, color: p.color }));
+    const now = await gameNow();
     return {
+        now,
         session: { id: r.session.id, players: pub },
-        round: round ? toRound(round, entries, pub, !!opts.reveal) : null,
+        round: round ? toRound(round, entries, pub, now, !!opts.reveal) : null,
     };
 }
 
@@ -306,16 +472,18 @@ export async function usedQuestions(kind: "quiz" | "closest" = "quiz"): Promise<
         .eq("kind", kind)
         .neq("status", "cancelled");
     if (error) throw error;
-    return (data ?? [])
-        .map((x) => (x.data as RoundData).q)
-        .filter((q): q is number => typeof q === "number");
+    // Eski tek soruluk kayıtlarda soru numarası data.q'da
+    return (data ?? []).flatMap((x) => {
+        const d = x.data as RoundData & { q?: number };
+        return d.steps ? d.steps.map((st) => st.q).filter((q) => q >= 0) : typeof d.q === "number" ? [d.q] : [];
+    });
 }
 
 // Dashboard: yeni oturum (açık kalan kapanır). Ziyaretçilerin ekranına "Katıl" penceresi düşer.
 export async function openSession(): Promise<void> {
     const { error: e1 } = await db
         .from("game_sessions")
-        .update({ status: "closed", closed_at: new Date().toISOString() })
+        .update({ status: "closed", closed_at: new Date(await gameNow()).toISOString() })
         .eq("status", "open");
     if (e1) throw e1;
     const { error } = await db.from("game_sessions").insert({ status: "open" });
@@ -331,7 +499,7 @@ export async function closeSession(): Promise<void> {
     await cancelRound();
     const { error } = await db
         .from("game_sessions")
-        .update({ status: "closed", closed_at: new Date().toISOString() })
+        .update({ status: "closed", closed_at: new Date(await gameNow()).toISOString() })
         .eq("id", r.session.id);
     if (error) throw error;
     clearGameCache();
@@ -348,8 +516,9 @@ export async function cancelRound(): Promise<void> {
     notifyLive("game");
 }
 
-// Dashboard: challenge başlat. question: soru numarası (yoksa sorulmamışlardan rastgele)
-export async function startRound(kind: GameKind, question?: number): Promise<void> {
+// Dashboard: challenge başlat. count: soru ve kim daha yakında soru sayısı (1, 5, 10); sorular
+// bu oturumda sorulmamışlardan rastgele. insta: soru yerine Instagram takipçi soruları (kategori)
+export async function startRound(kind: GameKind, count = 1, insta?: InstaCategory): Promise<void> {
     const r = await rows(true);
     if (!r.session) throw new GameError("Önce oyunu aç.");
     if (r.round) {
@@ -359,7 +528,7 @@ export async function startRound(kind: GameKind, question?: number): Promise<voi
     const players = await playersOf(r.session.id);
     if (players.length === 0) throw new GameError("Henüz kimse katılmadı.");
 
-    const now = Date.now();
+    const now = await gameNow();
     let data: RoundData;
     let startsAt: number;
     let endsAt: number;
@@ -368,19 +537,37 @@ export async function startRound(kind: GameKind, question?: number): Promise<voi
         data = { goal: RACE_GOAL };
         startsAt = now + COUNTDOWN_MS;
         endsAt = startsAt + RACE_MAX_MS;
-    } else if (kind === "quiz") {
-        const q = await pickQuestion("quiz", QUESTIONS.length, question);
-        const item = QUESTIONS[q];
-        const options = shuffle([item.a, ...item.wrong]);
-        data = { q, question: item.q, options, answer: options.indexOf(item.a) };
+    } else if (kind === "quiz" || kind === "closest") {
+        // Maçta her cevap ayrı satır (step sütunu): SQL güncel değilse baştan söyle
+        const probe = await db.from("game_entries").select("step").limit(1);
+        if (probe.error) throw probe.error.code === "42703" ? new GameError(NEED_NEW_SQL) : probe.error;
+        const answerMs = kind === "quiz" ? QUIZ_ANSWER_MS : GUESS_ANSWER_MS;
+        const qs = kind === "quiz" && insta ? [] : await pickQuestions(kind, kind === "quiz" ? QUESTIONS.length : GUESSES.length, count);
+        const fromInsta: StepData[] =
+            kind === "quiz" && insta ? instaQuestions(insta, count).map((x) => ({ q: -1, ...x })) : [];
+        const steps: StepData[] = fromInsta.length ? fromInsta : qs.map((q) => {
+            if (kind === "closest") {
+                const item = GUESSES[q];
+                return { q, question: item.q, value: item.a, unit: item.unit ?? "" };
+            }
+            const item = QUESTIONS[q];
+            const options = shuffle([item.a, ...item.wrong]);
+            return { q, question: item.q, options, answer: options.indexOf(item.a) };
+        });
+        data = { steps, answerMs };
         startsAt = now + COUNTDOWN_MS;
-        endsAt = startsAt + QUIZ_ANSWER_MS;
-    } else if (kind === "closest") {
-        const q = await pickQuestion("closest", GUESSES.length, question);
-        const item = GUESSES[q];
-        data = { q, question: item.q, value: item.a, unit: item.unit ?? "" };
+        endsAt = stepCloses(startsAt, steps.length - 1, answerMs);
+    } else if (kind === "tug") {
+        if (players.length < 2) throw new GameError("Halat çekme için en az 2 kişi gerekli.");
+        // Karışık sıradan dönüşümlü: takımlar en fazla bir kişi farkla eşit
+        const order = shuffle(players.map((p) => p.player_id));
+        data = { red: order.filter((_, i) => i % 2 === 0), blue: order.filter((_, i) => i % 2 === 1) };
         startsAt = now + COUNTDOWN_MS;
-        endsAt = startsAt + GUESS_ANSWER_MS;
+        endsAt = startsAt + TUG_MS;
+    } else if (kind === "ten") {
+        data = { value: TEN_TARGET_MS };
+        startsAt = now + COUNTDOWN_MS;
+        endsAt = startsAt + TEN_MAX_MS;
     } else {
         const order = shuffle(players.map((p) => p.player_id));
         data = {
@@ -403,12 +590,12 @@ export async function startRound(kind: GameKind, question?: number): Promise<voi
         })
         .select("id")
         .single();
-    // 23514: tablo eski sürümle kurulmuş, "closest" türünü tanımıyor
+    // 23514: tablo eski sürümle kurulmuş, yeni oyun türünü tanımıyor
     if (error?.code === "23514") throw new GameError(NEED_NEW_SQL);
     if (error) throw error;
 
-    // Yarışta herkesin satırı baştan açılır: dokunuşlar sadece güncellenir
-    if (kind === "race") {
+    // Yarışta ve halat çekmede herkesin satırı baştan açılır: dokunuşlar sadece güncellenir
+    if (kind === "race" || kind === "tug") {
         const { error: e2 } = await db.from("game_entries").insert(
             players.map((p) => ({ round_id: round.id, device_id: p.device_id, player_id: p.player_id }))
         );
@@ -418,16 +605,15 @@ export async function startRound(kind: GameKind, question?: number): Promise<voi
     notifyLive("game");
 }
 
-export const NEED_NEW_SQL = "Kim daha yakın için supabase/oyunlar.sql'i Supabase'de bir kez daha çalıştır.";
+export const NEED_NEW_SQL = "Bu oyun için supabase/oyunlar.sql'i Supabase'de bir kez daha çalıştır.";
 
-// Seçilen soru numarası geçersizse bu oturumda sorulmamışlardan rastgele biri
-async function pickQuestion(kind: "quiz" | "closest", count: number, wanted?: number): Promise<number> {
-    if (wanted !== undefined && Number.isInteger(wanted) && wanted >= 0 && wanted < count) return wanted;
+// Bu oturumda sorulmamışlardan rastgele n soru (yetmezse sorulmuşlardan tamamlanır)
+async function pickQuestions(kind: "quiz" | "closest", total: number, n: number): Promise<number[]> {
     const used = new Set(await usedQuestions(kind));
-    const all = Array.from({ length: count }, (_, i) => i);
-    const fresh = all.filter((i) => !used.has(i));
-    const pool = fresh.length ? fresh : all;
-    return pool[Math.floor(Math.random() * pool.length)];
+    const all = Array.from({ length: total }, (_, i) => i);
+    const fresh = shuffle(all.filter((i) => !used.has(i)));
+    const old = shuffle(all.filter((i) => used.has(i)));
+    return [...fresh, ...old].slice(0, Math.max(1, Math.min(n, total)));
 }
 
 function checkName(name: string) {
@@ -496,7 +682,7 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
 
         // Geri sayımdaki yarışa da girsin
         const round = r.round;
-        if (round?.kind === "race" && round.status === "running" && Date.now() < ms(round.starts_at)) {
+        if (round?.kind === "race" && round.status === "running" && (await gameNow()) < ms(round.starts_at)) {
             await db
                 .from("game_entries")
                 .insert({ round_id: round.id, device_id: deviceId, player_id: player.player_id })
@@ -510,17 +696,20 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
     throw new GameError("Katılınamadı, tekrar dene.");
 }
 
-// Yarış: telefon şimdiye kadarki toplam dokunuşunu yollar. Saniyede RACE_MAX_TPS'den fazlası
+// Yarış ve halat çekme: telefon şimdiye kadarki toplam dokunuşunu / çekişini yollar. Saniyede RACE_MAX_TPS'den fazlası
 // sayılmaz, sayı sadece ileri gider. İlk varan olursa yarışın kalanı RACE_AFTER_FIRST_MS.
 export async function tapRace(deviceId: string, roundId: string, taps: number) {
     const { round } = await rows();
-    if (!round || round.id !== roundId || round.kind !== "race" || round.status !== "running") return null;
-    const now = Date.now();
+    if (!round || round.id !== roundId || round.status !== "running") return null;
+    if (round.kind !== "race" && round.kind !== "tug") return null;
+    const now = await gameNow();
     const start = ms(round.starts_at);
     if (now < start || now > ms(round.ends_at) + 1500) return null;
 
-    const goal = round.data.goal ?? RACE_GOAL;
-    const credited = Math.min(Math.floor(Math.max(0, taps)), tapCap(now - start, goal));
+    // Halat çekme: kaydırma sayısı, bitiş çizgisi yok
+    const goal = round.kind === "race" ? (round.data.goal ?? RACE_GOAL) : Infinity;
+    const cap = round.kind === "race" ? tapCap(now - start, goal) : tugCap(now - start);
+    const credited = Math.min(Math.floor(Math.max(0, taps)), cap);
     const { error } = await db
         .from("game_entries")
         .update({ score: credited })
@@ -554,20 +743,38 @@ export async function tapRace(deviceId: string, roundId: string, taps: number) {
     return { taps: credited };
 }
 
-// Soru ve kim daha yakın: ilk cevap geçerli. Herkes cevapladıysa erken biter.
+// Soru, kim daha yakın ve tam 10 saniye: ilk cevap geçerli. Maçta her soruya bir cevap; cevap o
+// sorunun süresi içinde gelmeli. Herkes cevapladıysa erken biter (maçta son soruda).
 async function submitAnswer(
     deviceId: string,
     roundId: string,
-    kind: "quiz" | "closest",
-    answer: { choice: number } | { guess: number }
+    kind: "quiz" | "closest" | "ten",
+    answer: { choice: number } | { guess: number },
+    step = 0
 ) {
     const { session, round } = await rows();
     if (!session || !round || round.id !== roundId || round.kind !== kind || round.status !== "running") {
         throw new GameError("Bu soru bitti.");
     }
-    const now = Date.now();
-    if (now < ms(round.starts_at)) throw new GameError("Soru daha başlamadı.");
-    if (now > ms(round.ends_at) + 500) throw new GameError("Bu soru bitti.");
+    const now = await gameNow();
+    const start = ms(round.starts_at);
+    const steps = round.data.steps?.length ?? 0;
+    let opens = start;
+    let closes = ms(round.ends_at);
+    if (isMatch(kind)) {
+        if (!Number.isInteger(step) || step < 0 || step >= steps) throw new GameError("Geçersiz istek.");
+        opens = stepOpens(start, step, answerMsOf(round));
+        closes = stepCloses(start, step, answerMsOf(round));
+    }
+    if (now < opens) throw new GameError("Soru daha başlamadı.");
+    if (now > closes + ANSWER_GRACE_MS) throw new GameError("Bu soru bitti.");
+    // Tam 10 saniye: telefon basılan anı kendi ölçer (internet gecikmesi sonucu bozmasın).
+    // Henüz geçmemiş bir an iddia edilemez (saat farkı için 1,5 sn pay).
+    if (kind === "ten" && "guess" in answer) {
+        if (answer.guess < 0 || answer.guess > Math.min(now - start + 1500, TEN_MAX_MS)) {
+            throw new GameError("Geçersiz istek.");
+        }
+    }
 
     const { data: player, error: e1 } = await db
         .from("game_players")
@@ -583,24 +790,34 @@ async function submitAnswer(
         device_id: deviceId,
         player_id: player.player_id,
         ...answer,
+        ...(isMatch(kind) ? { step } : {}),
         answered_at: new Date(now).toISOString(),
     });
     if (error?.code === "23505") return; // zaten cevapladı: ilk cevap geçerli
     if (error) throw error;
 
+    // Herkes cevapladıysa beklemeden bitir (maçta sadece son soruda; aradaki sorular sabit sürede)
+    if (isMatch(kind) && step !== steps - 1) return;
+    let answeredQ = db.from("game_entries").select("device_id", { count: "exact", head: true }).eq("round_id", roundId);
+    if (isMatch(kind)) answeredQ = answeredQ.eq("step", step);
     const [answered, joined] = await Promise.all([
-        db.from("game_entries").select("device_id", { count: "exact", head: true }).eq("round_id", roundId),
+        answeredQ,
         db.from("game_players").select("device_id", { count: "exact", head: true }).eq("session_id", session.id),
     ]);
     if ((answered.count ?? 0) >= (joined.count ?? Infinity)) {
-        const endSoon = new Date(Date.now() + 800).toISOString();
+        const endSoon = new Date((await gameNow()) + 800).toISOString();
         await db.from("game_rounds").update({ ends_at: endSoon }).eq("id", roundId).gt("ends_at", endSoon);
         clearGameCache();
+        // Telefonlar bitiş anını bilip o an sorar; yeni bitiş anını öğrensinler
+        notifyLive("game");
     }
 }
 
-export const answerQuiz = (deviceId: string, roundId: string, choice: number) =>
-    submitAnswer(deviceId, roundId, "quiz", { choice });
+export const answerQuiz = (deviceId: string, roundId: string, step: number, choice: number) =>
+    submitAnswer(deviceId, roundId, "quiz", { choice }, step);
 
-export const answerGuess = (deviceId: string, roundId: string, guess: number) =>
-    submitAnswer(deviceId, roundId, "closest", { guess });
+export const answerGuess = (deviceId: string, roundId: string, step: number, guess: number) =>
+    submitAnswer(deviceId, roundId, "closest", { guess }, step);
+
+export const answerTen = (deviceId: string, roundId: string, elapsedMs: number) =>
+    submitAnswer(deviceId, roundId, "ten", { guess: Math.round(elapsedMs) });

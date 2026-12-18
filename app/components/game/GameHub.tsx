@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLive } from "@/lib/live-client";
 import { useT } from "@/lib/i18n";
-import { GAME_TITLE, type GameState, type MyPlayer } from "@/lib/game-types";
+import { GAME_TITLE, STEP_REVEAL_MS, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
 import WheelView from "./WheelView";
-import QuizView from "./QuizView";
-import GuessView from "./GuessView";
+import MatchView from "./MatchView";
+import TenView from "./TenView";
+import TugView from "./TugView";
 import { PlayerName } from "./shared";
 
 // "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
-// soru, kim daha yakın) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
+// soru, kim daha yakın, tam 10 saniye, halat çekme) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
 const ME_KEY = "istekyap:oyuncu";
 const DISMISS_KEY = "istekyap:oyun-sonra";
@@ -38,10 +39,32 @@ const isPlayer = (v: unknown): v is MyPlayer =>
     !!v && typeof (v as MyPlayer).session === "string" && typeof (v as MyPlayer).id === "string";
 const isString = (v: unknown): v is string => typeof v === "string";
 
-const RUN_POLL_MS = 1_000;
-const OPEN_POLL_MS = 3_000;
+// Yoklama: canlı bağlantı varken oyunun başladığı, bittiği, açıldığı canlı sinyalle gelir; telefon
+// sadece yedek olarak arada bir sorar. Yarışta ve halat çekmede diğerlerinin yeri saniyede bir.
+const LIVE_POLL_MS = 1_000; // yarış, halat çekme
+const ROUND_POLL_MS = 3_000; // diğer oyunlar sürerken (canlı bağlantı varken)
+const SESSION_POLL_MS = 30_000; // oyun açık, tur yok (canlı bağlantı varken)
+const NOLIVE_PLAYER_MS = 3_000; // canlı bağlantı yokken oyuncu
+const NOLIVE_VIEWER_MS = 15_000; // canlı bağlantı yokken katılmamış ziyaretçi
 const IDLE_POLL_MS = 60_000;
 const FALLBACK_POLL_MS = 8_000;
+
+// Turun bir sonraki önemli anı (soru açılışından az önce, soru kapanışından az sonra, bitiş):
+// telefon o an kendisi sorar. Herkes aynı adresi istediği için CDN tek cevabı herkese verir.
+function nextMoment(round: GameRound, serverNow: number): number | null {
+    const starts = Date.parse(round.startsAt);
+    const moments: number[] = [];
+    const match = round.quiz ?? round.closest;
+    if (match) {
+        for (let i = 0; i < match.total; i++) {
+            if (i > 0) moments.push(stepOpens(starts, i, match.answerMs) - Math.min(2_500, STEP_REVEAL_MS / 2));
+            // Cevap, kapanıştan yarım saniye sonra açıklanır (gecikme payı)
+            moments.push(stepCloses(starts, i, match.answerMs) + 800);
+        }
+    }
+    moments.push(Date.parse(round.endsAt) + 700);
+    return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
+}
 // Biten challenge'ın sonucu katılanların ekranında kendiliğinden bu kadar açık kalır
 const AUTO_RESULT_MS = 30_000;
 
@@ -85,17 +108,47 @@ export default function GameHub() {
         };
     }, [load]);
 
-    // Challenge sürerken saniyede bir; oyun açıkken 3 sn'de bir (başlangıç sinyali kaçarsa diye)
     const session = state?.session ?? null;
     const round = state?.round ?? null;
     const running = round?.status === "running";
+    const amPlayer = !!me && me.session === session?.id;
+    const fast = running && (round?.kind === "race" || round?.kind === "tug");
     useEffect(() => {
-        const every = running ? RUN_POLL_MS : session ? OPEN_POLL_MS : live ? IDLE_POLL_MS : FALLBACK_POLL_MS;
+        const every = fast
+            ? LIVE_POLL_MS
+            : running
+              ? live
+                  ? ROUND_POLL_MS
+                  : LIVE_POLL_MS
+              : session
+                ? live
+                    ? SESSION_POLL_MS
+                    : amPlayer
+                      ? NOLIVE_PLAYER_MS
+                      : NOLIVE_VIEWER_MS
+                : live
+                  ? IDLE_POLL_MS
+                  : FALLBACK_POLL_MS;
         const timer = setInterval(() => {
             if (!document.hidden) void load();
         }, every);
         return () => clearInterval(timer);
-    }, [load, running, session, live]);
+    }, [load, fast, running, session, live, amPlayer]);
+
+    // Sorunun açılış / kapanış ve bitiş anında beklemeden sor (sürüm: o an, herkeste aynı)
+    const serverNow = state?.now ?? 0;
+    useEffect(() => {
+        if (!round || round.status !== "running") return;
+        const at = nextMoment(round, serverNow);
+        if (at === null) return;
+        const timer = setTimeout(
+            () => {
+                if (!document.hidden) void load(at);
+            },
+            Math.max(0, at - (Date.now() + clock.offset))
+        );
+        return () => clearTimeout(timer);
+    }, [round, serverNow, clock.offset, load]);
 
     const onClock = useCallback((offset: number) => setClock({ offset, precise: true }), []);
 
@@ -135,7 +188,17 @@ export default function GameHub() {
         setOpenRound(null);
     };
     const roundTitle = (k: string) =>
-        k === "race" ? t("At yarışı") : k === "wheel" ? t("Şans çarkı") : k === "closest" ? t("Kim daha yakın?") : t("Soru");
+        k === "race"
+            ? t("At yarışı")
+            : k === "wheel"
+              ? t("Şans çarkı")
+              : k === "closest"
+                ? t("Kim daha yakın?")
+                : k === "ten"
+                  ? t("Tam 10 saniye")
+                  : k === "tug"
+                    ? t("Halat çekme")
+                    : t("Soru");
 
     return (
         <>
@@ -240,8 +303,8 @@ export default function GameHub() {
                             onClose={closeRound}
                         />
                     )}
-                    {round.kind === "closest" && (
-                        <GuessView
+                    {(round.kind === "quiz" || round.kind === "closest") && (
+                        <MatchView
                             key={round.id}
                             round={round}
                             players={session.players}
@@ -251,8 +314,19 @@ export default function GameHub() {
                             onClose={closeRound}
                         />
                     )}
-                    {round.kind === "quiz" && (
-                        <QuizView
+                    {round.kind === "ten" && (
+                        <TenView
+                            key={round.id}
+                            round={round}
+                            players={session.players}
+                            me={joined}
+                            offset={clock.offset}
+                            onClock={onClock}
+                            onClose={closeRound}
+                        />
+                    )}
+                    {round.kind === "tug" && (
+                        <TugView
                             key={round.id}
                             round={round}
                             players={session.players}

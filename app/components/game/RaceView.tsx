@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
-import { RoundShell, useServerNow } from "./shared";
+import { RoundShell, useServerNow, useSwipe } from "./shared";
 
 const SEND_MS = 800;
 const MAX_LANES = 6;
 
-// At yarışı: ekrana dokundukça atın koşar. Dokunuşlar telefonda anında sayılır, sunucuya saniyede
-// bir toplu gider; diğer atların yeri saniyede bir gelir.
+// At yarışı: soldan sağa kaydırdıkça atın koşar (her kaydırma bir adım). Kaydırmalar telefonda
+// anında sayılır, sunucuya saniyede bir toplu gider; diğer atların yeri saniyede bir gelir.
 export default function RaceView({
     round,
     players,
@@ -39,7 +39,7 @@ export default function RaceView({
     const running = round.status === "running";
     const counting = running && now > 0 && now < startsAt;
     const racing = running && now >= startsAt && now <= endsAt;
-    // Sunucunun sayacağı kadar: saniyede 14'ten hızlı dokunsa da at o kadar gider
+    // Sunucunun sayacağı kadar: saniyede 8'den hızlı kaydırsa da at o kadar gider
     const credited = me ? Math.min(taps, tapCap(Math.max(0, now - startsAt), goal)) : 0;
     const iFinished = !!me && credited >= goal;
     const canTap = !!me && racing && !iFinished;
@@ -76,13 +76,11 @@ export default function RaceView({
         if (iFinished) void send();
     }, [iFinished, send]);
 
-    function tap(e: PointerEvent) {
-        e.preventDefault();
-        if (!canTap) return;
+    const swipe = useSwipe(1, canTap, () => {
         tapsRef.current += 1;
         setTaps(tapsRef.current);
         navigator.vibrate?.(6);
-    }
+    });
 
     const byId = new Map(players.map((p) => [p.id, p]));
     // Kendi atım sunucudan değil telefondaki sayıdan ilerler (anında)
@@ -164,14 +162,15 @@ export default function RaceView({
             {!finished && (
                 <div className="mt-3 shrink-0">
                     {me ? (
-                        <button
-                            type="button"
-                            onPointerDown={tap}
+                        <div
+                            role="button"
+                            tabIndex={-1}
+                            {...swipe}
                             onContextMenu={(e) => e.preventDefault()}
-                            disabled={!canTap}
-                            aria-label={t("Atını koşturmak için hızlı hızlı dokun")}
-                            style={{ touchAction: "manipulation", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
-                            className={`flex h-44 w-full select-none flex-col items-center justify-center rounded-3xl text-on-accent transition active:scale-[0.97] ${
+                            aria-disabled={!canTap}
+                            aria-label={t("Atını koşturmak için soldan sağa kaydır")}
+                            style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+                            className={`flex h-48 w-full select-none flex-col items-center justify-center rounded-3xl text-on-accent ${
                                 canTap ? "bg-accent" : "bg-raised text-muted"
                             }`}
                         >
@@ -186,8 +185,14 @@ export default function RaceView({
                                 <span className="text-2xl font-extrabold text-ink">{t("Bitirdin! 🎉")}</span>
                             ) : racing ? (
                                 <>
-                                    <span className="text-4xl font-extrabold">{t("DOKUN!")}</span>
-                                    <span className="mt-1 text-sm font-bold tabular-nums opacity-80">
+                                    <span
+                                        key={credited}
+                                        className="animate-[mini-in_0.2s_ease-out] text-5xl font-extrabold motion-reduce:animate-none"
+                                    >
+                                        ➡️ ➡️ ➡️
+                                    </span>
+                                    <span className="mt-2 text-lg font-extrabold">{t("SAĞA KAYDIR!")}</span>
+                                    <span className="mt-0.5 text-sm font-bold tabular-nums opacity-80">
                                         {credited} / {goal}
                                     </span>
                                 </>
@@ -197,7 +202,7 @@ export default function RaceView({
                                     {t("Yarış bitti")}
                                 </span>
                             )}
-                        </button>
+                        </div>
                     ) : (
                         <p className="rounded-2xl bg-raised p-4 text-center text-sm text-muted">
                             {t("İzliyorsun. Bir sonraki oyuna katılabilirsin.")}

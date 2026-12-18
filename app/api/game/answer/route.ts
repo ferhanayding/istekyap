@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDeviceId } from "@/lib/device";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
-import { GameError, answerQuiz } from "@/lib/game";
+import { GameError, answerQuiz, gameNow } from "@/lib/game";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,6 +10,8 @@ export async function POST(req: NextRequest) {
     const deviceId = await readDeviceId();
     const body = await req.json().catch(() => null);
     const round = body?.round;
+    // Maçta kaçıncı soru (eski telefonlar göndermezse ilk soru)
+    const step = Number.isInteger(body?.step) ? body.step : 0;
     const choice = body?.choice;
     if (
         !deviceId ||
@@ -34,8 +36,8 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        await answerQuiz(deviceId, round, choice);
-        return NextResponse.json({ ok: true, now: Date.now() }, { headers: { "Cache-Control": "no-store" } });
+        await answerQuiz(deviceId, round, step, choice);
+        return NextResponse.json({ ok: true, now: await gameNow() }, { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
         if (e instanceof GameError) return NextResponse.json({ error: e.message }, { status: 409 });
         console.error(e);

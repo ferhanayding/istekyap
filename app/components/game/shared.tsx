@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { GAME_TITLE, type GamePlayer } from "@/lib/game-types";
+import { GAME_TITLE, type GamePlayer, type Standing } from "@/lib/game-types";
 
 // Sunucu saatiyle şimdiki an (geri sayım ve dönüş herkeste aynı anda biter). İlk çizimde 0.
 export function useServerNow(offset: number, everyMs = 100): number {
@@ -30,6 +30,49 @@ export function PlayerName({ player, me = false }: { player: Pick<GamePlayer, "n
             {me && <span className="shrink-0 text-xs font-bold text-muted">({t("Sen")})</span>}
         </span>
     );
+}
+
+// Kaydırma sayacı (at yarışı, halat çekme): parmak dir yönünde (1 sağa, -1 sola) SWIPE_PX
+// kayınca bir sayılır; geri gelince ya da parmak kalkınca yeniden kurulur. Uzun tek bir
+// kaydırma bir sayılır, ileri geri hızlı kaydırmak çok sayılır. Alanın touch-action'ı none
+// olmalı (sayfa kaymasın, geri gitme hareketi tetiklenmesin).
+const SWIPE_PX = 45;
+const REARM_PX = 15;
+
+export function useSwipe(dir: 1 | -1, enabled: boolean, onSwipe: () => void) {
+    const state = useRef<{ x: number; run: number; back: number; armed: boolean } | null>(null);
+    const end = () => {
+        state.current = null;
+    };
+    return {
+        onPointerDown(e: PointerEvent<HTMLElement>) {
+            if (!enabled) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            state.current = { x: e.clientX, run: 0, back: 0, armed: true };
+        },
+        onPointerMove(e: PointerEvent<HTMLElement>) {
+            const s = state.current;
+            if (!s || !enabled) return;
+            const dx = (e.clientX - s.x) * dir;
+            s.x = e.clientX;
+            if (dx > 0) {
+                s.run += dx;
+                s.back = 0;
+                if (s.armed && s.run >= SWIPE_PX) {
+                    s.armed = false;
+                    onSwipe();
+                }
+            } else if (dx < 0) {
+                s.back -= dx;
+                if (s.back >= REARM_PX) {
+                    s.armed = true;
+                    s.run = 0;
+                }
+            }
+        },
+        onPointerUp: end,
+        onPointerCancel: end,
+    };
 }
 
 // Tam ekran oyun çerçevesi: başlık, kapat, içerik, kazanan
@@ -95,5 +138,60 @@ export function RoundShell({
             </div>
         </div>,
         document.body
+    );
+}
+
+// Maç sıralaması: puan, eşitlikte averaj (cevaplarda kalan saniyelerin toplamı). İlk `limit`
+// kişi; ben aşağıdaysam en altta kendi satırım.
+export function Standings({
+    board,
+    players,
+    me,
+    title,
+    limit = 5,
+}: {
+    board: Standing[];
+    players: GamePlayer[];
+    me: { id: string } | null;
+    title: string;
+    limit?: number;
+}) {
+    const t = useT();
+    if (board.length === 0) return null;
+    const byId = new Map(players.map((p) => [p.id, p]));
+    const myRank = me ? board.findIndex((s) => s.id === me.id) : -1;
+    const row = (s: Standing, rank: number) => {
+        const pl = byId.get(s.id);
+        return (
+            <li
+                key={s.id}
+                className={`flex items-center gap-2 rounded-lg px-1.5 py-1 text-sm ${s.id === me?.id ? "bg-accent/10" : ""}`}
+            >
+                <span className="w-6 shrink-0 text-right text-xs font-extrabold tabular-nums text-faint">
+                    {rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : `${rank}.`}
+                </span>
+                <span className="min-w-0 flex-1">{pl ? <PlayerName player={pl} me={s.id === me?.id} /> : "?"}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                    <span className="text-sm font-extrabold text-ink">{t("{n} puan", { n: s.points })}</span>
+                    <span className="block text-[11px] text-muted">
+                        {t("averaj {s} sn", { s: (s.spare / 1000).toFixed(1).replace(".", ",") })}
+                    </span>
+                </span>
+            </li>
+        );
+    };
+    return (
+        <ol className="mt-4 space-y-0.5 rounded-2xl bg-surface p-2.5">
+            <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">{title}</li>
+            {board.slice(0, limit).map((s, i) => row(s, i + 1))}
+            {myRank >= limit && (
+                <>
+                    <li className="px-1.5 text-center text-xs text-faint" aria-hidden>
+                        ⋯
+                    </li>
+                    {row(board[myRank], myRank + 1)}
+                </>
+            )}
+        </ol>
     );
 }

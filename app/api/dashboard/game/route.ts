@@ -12,12 +12,13 @@ import {
 } from "@/lib/game";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
-import { formatGuess, type GameKind } from "@/lib/game-types";
+import { MATCH_SIZES, type GameKind } from "@/lib/game-types";
+import { INSTA_CATEGORIES } from "@/lib/game-insta";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const NEED_SQL = "Önce Supabase'de supabase/oyunlar.sql çalıştırılmalı.";
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster?: durum (sorunun cevabı dahil), soru listeleri
+// Dashboard → Sistem → Kim Sarhoş Olmak İster?: durum (cevaplar dahil), sorulmamış soru sayıları
 export async function GET() {
     if (!(await requireUser())) {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
@@ -31,11 +32,11 @@ export async function GET() {
         return NextResponse.json(
             {
                 ...state,
-                now: Date.now(),
-                used,
-                questions: QUESTIONS.map((q) => ({ q: q.q, a: q.a })),
-                usedGuesses,
-                guesses: GUESSES.map((q) => ({ q: q.q, a: `${formatGuess(q.a)}${q.unit ? ` ${q.unit}` : ""}` })),
+                // Bu oturumda henüz sorulmamış soru sayıları
+                left: {
+                    quiz: QUESTIONS.length - new Set(used).size,
+                    closest: GUESSES.length - new Set(usedGuesses).size,
+                },
             },
             { headers: NO_STORE }
         );
@@ -48,7 +49,7 @@ export async function GET() {
     }
 }
 
-const KINDS: GameKind[] = ["race", "wheel", "quiz", "closest"];
+const KINDS: GameKind[] = ["race", "wheel", "quiz", "closest", "ten"];
 
 // Oyunu aç / kapat, challenge başlat / iptal
 export async function POST(req: NextRequest) {
@@ -69,7 +70,11 @@ export async function POST(req: NextRequest) {
                 if (!KINDS.includes(body.kind)) {
                     return NextResponse.json({ error: "Geçersiz oyun." }, { status: 400 });
                 }
-                await startRound(body.kind, typeof body.question === "number" ? body.question : undefined);
+                await startRound(
+                    body.kind,
+                    MATCH_SIZES.includes(body.count) ? body.count : 1,
+                    INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined
+                );
                 break;
             case "cancel":
                 await cancelRound();

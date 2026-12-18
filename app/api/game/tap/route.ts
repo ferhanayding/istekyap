@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDeviceId } from "@/lib/device";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
-import { tapRace } from "@/lib/game";
+import { gameNow, tapRace } from "@/lib/game";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,16 +24,16 @@ export async function POST(req: NextRequest) {
         { limit: 8, windowMs: 2_000 },
         { limit: 1_200, windowMs: 2_000 }
     );
-    if (!limit.ok) return NextResponse.json({ ok: false, now: Date.now() }, { status: 429 });
+    if (!limit.ok) return NextResponse.json({ ok: false, now: await gameNow() }, { status: 429 });
 
     try {
         const result = await tapRace(deviceId, round, taps);
         return NextResponse.json(
-            { ok: !!result, taps: result?.taps ?? null, now: Date.now() },
+            { ok: !!result, taps: result?.taps ?? null, now: await gameNow() },
             { headers: { "Cache-Control": "no-store" } }
         );
     } catch (e) {
         console.error(e);
-        return NextResponse.json({ ok: false, now: Date.now() }, { status: 500 });
+        return NextResponse.json({ ok: false, now: await gameNow() }, { status: 500 });
     }
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrCreateDeviceId } from "@/lib/device";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
-import { GameError, joinGame } from "@/lib/game";
+import { GameError, gameNow, joinGame } from "@/lib/game";
 
 // Oyuna katıl ya da ismini değiştir. name boşsa rastgele komik bir isim verilir.
 export async function POST(req: NextRequest) {
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
     try {
         const player = await joinGame(deviceId, name);
-        return NextResponse.json({ player, now: Date.now() }, { headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json({ player, now: await gameNow() }, { headers: { "Cache-Control": "no-store" } });
     } catch (e) {
         if (e instanceof GameError) return NextResponse.json({ error: e.message }, { status: 409 });
         console.error(e);

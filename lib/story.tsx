@@ -48,8 +48,9 @@ async function coverData(url: string | null): Promise<string | null> {
     }
 }
 
-type Highlight = {
-    title: string;
+// Listede bir şarkı: sıra, ad, sanatçı, kapak, rozet ("5 istek")
+type SongRow = {
+    rank: number;
     badge: string;
     name: string;
     artists: string;
@@ -58,53 +59,53 @@ type Highlight = {
 export type StoryView = {
     label: string;
     date: string;
+    /** Gecede çalınan bütün şarkıların sayısı (en büyük sayı) */
+    played: string;
     tiles: { value: string; text: string }[];
-    highlights: Highlight[];
+    /** En çok istenen şarkılar (en fazla 5) */
+    requested: SongRow[];
+    /** En çok beğenilen şarkı */
+    liked: SongRow | null;
 };
 
-// Gecenin sayıları, öne çıkan iki şarkı (kapaklarıyla) ve yazı tipi
+const TOP_REQUESTED = 5;
+
+// Gecenin sayıları, en çok istenenler ve en çok beğenilen (kapaklarıyla), yazı tipi
 export async function prepareStory() {
     const stats = await getStats();
     const night = stats.night;
     const at = new Date(stats.since ?? stats.until ?? Date.now());
 
-    const requested = top(night.songs, (s) => s.requests, (s) => s.likes);
+    const requested = night.songs
+        .filter((s) => s.requests > 0)
+        .sort((a, b) => b.requests - a.requests || b.likes - a.likes)
+        .slice(0, TOP_REQUESTED);
     const liked = top(night.songs, (s) => s.likes, (s) => -s.dislikes);
-    const [requestedCover, likedCover] = await Promise.all([
-        coverData(requested?.cover ?? null),
-        coverData(liked?.cover ?? null),
-    ]);
+    const covers = await Promise.all([...requested, ...(liked ? [liked] : [])].map((s) => coverData(s.cover)));
 
-    const highlight = (title: string, badge: string, s: SongStat, cover: string | null) => ({
-        title,
+    const row = (s: SongStat, rank: number, badge: string, cover: string | null, nameMax: number): SongRow => ({
+        rank,
         badge,
-        name: cut(s.name, 40),
+        name: cut(s.name, nameMax),
         artists: cut(s.artists, 34),
         cover,
     });
-    const highlights: Highlight[] = [];
-    if (requested) {
-        highlights.push(
-            highlight("EN ÇOK İSTENEN", `${num.format(requested.requests)} kez istendi`, requested, requestedCover)
-        );
-    }
-    if (liked) {
-        highlights.push(highlight("EN ÇOK BEĞENİLEN", `${num.format(liked.likes)} beğeni`, liked, likedCover));
-    }
 
     const view: StoryView = {
         label: stats.nightOpen ? "BU GECE" : "GECENİN ÖZETİ",
         date: dayFmt.format(at),
+        played: num.format(night.plays),
         tiles: [
-            { value: night.plays, text: "şarkı çaldık" },
-            { value: night.totalRequests, text: "istek geldi" },
-            { value: night.people, text: "kişi istek yaptı" },
+            { value: night.totalRequests, text: "istek" },
+            { value: night.people, text: "kişi" },
             { value: night.likes, text: "beğeni" },
         ].map((t) => ({ value: num.format(t.value), text: t.text })),
-        highlights,
+        requested: requested.map((s, i) => row(s, i + 1, `${num.format(s.requests)} istek`, covers[i], 30)),
+        liked: liked ? row(liked, 1, `${num.format(liked.likes)} beğeni`, covers[requested.length], 30) : null,
     };
 
     // Görselde geçen bütün yazılar: yazı tipi sadece bu harflerle indirilir
+    const songs = [...view.requested, ...(view.liked ? [view.liked] : [])];
     const fonts = await loadFonts(
         [
             "İstekYap.",
@@ -112,16 +113,25 @@ export async function prepareStory() {
             THANKS,
             SITE,
             EMPTY,
+            PLAYED,
+            REQUESTED,
+            LIKED,
+            "0123456789",
             view.label,
             view.date,
+            view.played,
             ...view.tiles.flatMap((t) => [t.value, t.text]),
-            ...highlights.flatMap((h) => [h.title, h.badge, h.name, h.artists]),
+            ...songs.flatMap((r) => [r.badge, r.name, r.artists]),
         ].join(""),
         [500, 800]
     );
 
     return { view, fonts, fileName: `leysan-${fileDay.format(at)}.png` };
 }
+
+const PLAYED = "şarkı çaldık";
+const REQUESTED = "EN ÇOK İSTENENLER";
+const LIKED = "EN ÇOK BEĞENİLEN";
 
 const card = {
     display: "flex",
@@ -130,7 +140,52 @@ const card = {
     border: `2px solid ${OG.line}`,
 } as const;
 
-export function StoryImage({ label, date, tiles, highlights }: StoryView) {
+function Cover({ src, size }: { src: string | null; size: number }) {
+    return src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={size} height={size} style={{ borderRadius: 14, objectFit: "cover" }} />
+    ) : (
+        <div style={{ display: "flex", width: size, height: size, borderRadius: 14, background: OG.line }} />
+    );
+}
+
+// Uzun ad tek satırda kalır, sonu "…" olur (satır kartı taşırmasın)
+const oneLine = { display: "flex", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
+
+// Şarkı satırı: sıra, kapak, ad / sanatçı, rozet
+function Song({ row, showRank }: { row: SongRow; showRank: boolean }) {
+    return (
+        <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+            {showRank && (
+                <div style={{ display: "flex", width: 44, fontSize: 40, fontWeight: 800, color: OG.accent }}>
+                    {row.rank}
+                </div>
+            )}
+            <Cover src={row.cover} size={92} />
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+                <div style={{ ...oneLine, fontSize: 36, fontWeight: 800, lineHeight: 1.15 }}>{row.name}</div>
+                <div style={{ ...oneLine, fontSize: 26, fontWeight: 500, color: OG.muted, marginTop: 4 }}>
+                    {row.artists}
+                </div>
+            </div>
+            <div
+                style={{
+                    display: "flex",
+                    padding: "6px 18px",
+                    borderRadius: 999,
+                    background: OG.raised,
+                    fontSize: 26,
+                    fontWeight: 800,
+                }}
+            >
+                {row.badge}
+            </div>
+        </div>
+    );
+}
+
+export function StoryImage({ label, date, played, tiles, requested, liked }: StoryView) {
+    const sectionTitle = { fontSize: 26, fontWeight: 800, letterSpacing: 4, color: OG.accent } as const;
     return (
         <div
             style={{
@@ -139,7 +194,7 @@ export function StoryImage({ label, date, tiles, highlights }: StoryView) {
                 display: "flex",
                 flexDirection: "column",
                 // Instagram üstte profil satırı, altta yanıt kutusu gösterir: oralar boş kalır
-                padding: "170px 88px 250px",
+                padding: "170px 80px 250px",
                 background: OG.page,
                 color: OG.ink,
                 fontFamily: FONT,
@@ -172,125 +227,80 @@ export function StoryImage({ label, date, tiles, highlights }: StoryView) {
                 }}
             />
 
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                <Logo size={64} />
-                <div style={{ display: "flex", fontSize: 44, fontWeight: 800, letterSpacing: -1 }}>
-                    İstekYap<span style={{ color: OG.accent }}>.</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                    <Logo size={56} />
+                    <div style={{ display: "flex", fontSize: 40, fontWeight: 800, letterSpacing: -1 }}>
+                        İstekYap<span style={{ color: OG.accent }}>.</span>
+                    </div>
                 </div>
+                <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: 5, color: OG.accent }}>{label}</div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
-                <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: 6, color: OG.accent }}>
-                    {label}
-                </div>
+            <div style={{ display: "flex", flexDirection: "column", marginTop: 34 }}>
+                <div style={{ fontSize: 120, fontWeight: 800, letterSpacing: -4, lineHeight: 1 }}>LƏYSAN</div>
+                <div style={{ fontSize: 40, fontWeight: 500, color: OG.muted, marginTop: 10 }}>{date}</div>
+            </div>
+
+            {/* Gecenin en büyük sayısı: çalınan bütün şarkılar; yanında istek, kişi, beğeni */}
+            <div style={{ display: "flex", gap: 20, marginTop: 34 }}>
                 <div
                     style={{
-                        fontSize: 140,
-                        fontWeight: 800,
-                        letterSpacing: -4,
-                        lineHeight: 1,
-                        marginTop: 10,
+                        ...card,
+                        flexDirection: "column",
+                        justifyContent: "center",
+                        width: 420,
+                        padding: "24px 34px",
+                        background: OG.accent,
+                        border: "none",
+                        color: OG.page,
                     }}
                 >
-                    LƏYSAN
+                    <div style={{ fontSize: 150, fontWeight: 800, lineHeight: 1, letterSpacing: -6 }}>{played}</div>
+                    <div style={{ fontSize: 38, fontWeight: 800, marginTop: 6 }}>{PLAYED}</div>
                 </div>
-                <div style={{ fontSize: 46, fontWeight: 500, color: OG.muted, marginTop: 14 }}>
-                    {date}
+                <div style={{ display: "flex", flexDirection: "column", gap: 14, flex: 1 }}>
+                    {tiles.map((t) => (
+                        <div
+                            key={t.text}
+                            style={{ ...card, alignItems: "baseline", gap: 16, padding: "14px 28px", borderRadius: 26 }}
+                        >
+                            <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1, letterSpacing: -2 }}>{t.value}</div>
+                            <div style={{ fontSize: 30, fontWeight: 500, color: OG.muted }}>{t.text}</div>
+                        </div>
+                    ))}
                 </div>
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 20, marginTop: 44 }}>
-                {tiles.map((t) => (
-                    <div
-                        key={t.text}
-                        style={{ ...card, flexDirection: "column", width: 442, padding: "26px 34px" }}
-                    >
-                        <div style={{ fontSize: 92, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>
-                            {t.value}
-                        </div>
-                        <div style={{ fontSize: 34, fontWeight: 500, color: OG.muted, marginTop: 8 }}>
-                            {t.text}
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 20 }}>
-                {highlights.length === 0 && (
-                    <div
-                        style={{
-                            ...card,
-                            justifyContent: "center",
-                            padding: 40,
-                            fontSize: 38,
-                            fontWeight: 500,
-                            color: OG.muted,
-                        }}
-                    >
-                        {EMPTY}
-                    </div>
+            {/* En çok istenenler */}
+            <div style={{ ...card, flexDirection: "column", gap: 18, padding: "26px 30px", marginTop: 20 }}>
+                <div style={sectionTitle}>{REQUESTED}</div>
+                {requested.length === 0 ? (
+                    <div style={{ display: "flex", fontSize: 34, fontWeight: 500, color: OG.muted }}>{EMPTY}</div>
+                ) : (
+                    requested.map((r) => <Song key={r.rank} row={r} showRank />)
                 )}
-                {highlights.map((h) => (
-                    <div key={h.title} style={{ ...card, alignItems: "center", gap: 30, padding: 24 }}>
-                        {h.cover ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                                src={h.cover}
-                                alt=""
-                                width={176}
-                                height={176}
-                                style={{ borderRadius: 20, objectFit: "cover" }}
-                            />
-                        ) : (
-                            <div
-                                style={{
-                                    display: "flex",
-                                    width: 176,
-                                    height: 176,
-                                    borderRadius: 20,
-                                    background: OG.line,
-                                }}
-                            />
-                        )}
-                        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-                            <div
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    gap: 16,
-                                }}
-                            >
-                                <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 4, color: OG.accent }}>
-                                    {h.title}
-                                </div>
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        padding: "6px 18px",
-                                        borderRadius: 999,
-                                        background: OG.raised,
-                                        fontSize: 26,
-                                        fontWeight: 800,
-                                    }}
-                                >
-                                    {h.badge}
-                                </div>
-                            </div>
-                            <div style={{ fontSize: 46, fontWeight: 800, lineHeight: 1.1, marginTop: 10 }}>
-                                {h.name}
-                            </div>
-                            <div style={{ fontSize: 30, fontWeight: 500, color: OG.muted, marginTop: 6 }}>
-                                {h.artists}
-                            </div>
-                        </div>
-                    </div>
-                ))}
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: "auto" }}>
-                <div style={{ fontSize: 44, fontWeight: 800 }}>{THANKS}</div>
-                <div style={{ fontSize: 34, fontWeight: 800, color: OG.accent, marginTop: 12 }}>{SITE}</div>
+            {/* En çok beğenilen */}
+            {liked && (
+                <div style={{ ...card, flexDirection: "column", gap: 16, padding: "24px 30px", marginTop: 20 }}>
+                    <div style={sectionTitle}>{LIKED}</div>
+                    <Song row={liked} showRank={false} />
+                </div>
+            )}
+
+            <div
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    marginTop: "auto",
+                    paddingTop: 32,
+                }}
+            >
+                <div style={{ fontSize: 40, fontWeight: 800 }}>{THANKS}</div>
+                <div style={{ fontSize: 32, fontWeight: 800, color: OG.accent, marginTop: 10 }}>{SITE}</div>
             </div>
         </div>
     );

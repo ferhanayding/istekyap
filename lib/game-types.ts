@@ -12,21 +12,37 @@ export const ROUND_RESULT_MS = 3 * 60_000;
 // Her challenge en fazla 30 saniye
 /** Yarış ve soruda geri sayım (herkesin telefonuna sinyal ulaşsın) */
 export const COUNTDOWN_MS = 4_000;
-/** At yarışı: bitiş çizgisi, en uzun süre, ilk varandan sonra kalan süre */
-export const RACE_GOAL = 100;
+/** At yarışı: bitiş çizgisi (soldan sağa kaydırma sayısı), en uzun süre, ilk varandan sonra kalan süre */
+export const RACE_GOAL = 50;
 export const RACE_MAX_MS = 25_000;
 export const RACE_AFTER_FIRST_MS = 3_000;
-/** Saniyede en fazla sayılan dokunuş: otomatik tıklayıcıyla hile olmasın */
-export const RACE_MAX_TPS = 14;
-/** Soru: cevap süresi (herkes cevaplarsa erken biter) */
+/** Saniyede en fazla sayılan kaydırma: otomatik araçla hile olmasın */
+export const RACE_MAX_TPS = 8;
+/** Soru maçı: soru başına cevap süresi */
 export const QUIZ_ANSWER_MS = 15_000;
-/** Kim daha yakın: sayı yazmak için süre (herkes cevaplarsa erken biter) */
+/** Kim daha yakın maçı: soru başına sayı yazma süresi */
 export const GUESS_ANSWER_MS = 20_000;
+/** Maçta iki soru arası: doğru cevap ve sıralama görünür */
+export const STEP_REVEAL_MS = 5_000;
+/** Dashboard'dan seçilebilen soru sayıları */
+export const MATCH_SIZES = [1, 5, 10] as const;
+/** Kim daha yakında her soruda en yakın üç tahminin puanı */
+export const GUESS_POINTS = [3, 2, 1] as const;
+/** Tam 10 saniye: hedef, sayacın görünür kaldığı süre, basmak için en geç an (herkes basarsa erken biter) */
+export const TEN_TARGET_MS = 10_000;
+export const TEN_VISIBLE_MS = 3_000;
+export const TEN_MAX_MS = 20_000;
+/** Halat çekme: süre, saniyede en fazla sayılan çekiş (hile olmasın), ipin uca dayandığı fark */
+export const TUG_MS = 15_000;
+export const TUG_MAX_PPS = 7;
+export const TUG_SPREAD = 12;
+export const TUG_COLORS = { red: "#f27a64", blue: "#6aa8ff" } as const;
 /** Şans çarkı: dönmeye başlamadan bekleme ve dönme süresi */
 export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
-export type GameKind = "race" | "wheel" | "quiz" | "closest";
+export type GameKind = "race" | "wheel" | "quiz" | "closest" | "ten" | "tug";
+export type TugTeam = "red" | "blue";
 
 export type GamePlayer = { id: string; name: string; color: string };
 
@@ -43,23 +59,17 @@ export type GameRound = {
     finishedAt: string | null;
     winner: GamePlayer | null;
     race?: { goal: number; progress: RaceProgress[] };
-    quiz?: {
-        question: string;
-        options: string[];
-        answered: number;
-        /** Sadece bitince: doğru şık, şık başına cevap sayısı, ilk doğru bilenler (ms: başlangıçtan beri) */
-        answer?: number;
-        counts?: number[];
-        top?: { id: string; ms: number }[];
-    };
+    /** Soru maçı: 1, 5 ya da 10 soru; doğru cevap 1 puan */
+    quiz?: Match;
     wheel?: { order: string[]; winnerIndex: number; turns: number };
-    closest?: {
-        question: string;
-        /** Cevabın birimi ("ay", "metre"...), yoksa boş */
-        unit: string;
+    /** Kim daha yakın maçı: her soruda en yakın üç tahmin 3, 2, 1 puan */
+    closest?: Match;
+    /** Halat çekme: takımlar (oyuncu kimlikleri) ve herkesin çekiş sayısı */
+    tug?: { red: string[]; blue: string[]; pulls: Record<string, number> };
+    /** Tam 10 saniye: guess = basılan an (ms, başlangıçtan), diff = 10 sn'ye uzaklık */
+    ten?: {
         answered: number;
-        /** Sadece bitince: doğru sayı, en yakın 3 tahmin, en uçuk tahmin */
-        answer?: number;
+        /** Sadece bitince: en yakın 3, en uçuk */
         top?: GuessResult[];
         worst?: GuessResult;
     };
@@ -67,6 +77,59 @@ export type GameRound = {
 
 /** Bir tahmin: fark doğru sayıya uzaklık, ms başlangıçtan beri geçen süre */
 export type GuessResult = { id: string; guess: number; diff: number; ms: number };
+
+/** Maçın bir sorusu. Soru açılmadan gelmez; cevap, sorunun süresi bitince gelir. */
+export type MatchStep = {
+    question: string;
+    /** Soru: şıklar */
+    options?: string[];
+    /** Kim daha yakın: birim ("ay", "metre"...) */
+    unit?: string;
+    answered: number;
+    /** Soru: doğru şıkkın sırası; kim daha yakın: doğru sayı */
+    answer?: number;
+    /** Soru: şık başına cevap sayısı */
+    counts?: number[];
+    /** Soru: en hızlı doğrular; kim daha yakın: en yakın üç (puan alanlar) */
+    top?: GuessResult[];
+    /** Cevapla birlikte şıkların altında görünen not (Instagram: takipçi sayısı) */
+    notes?: string[];
+};
+
+/** Sıralama: puan, eşitlikte averaj (cevaplarda kalan sürelerin toplamı, ms) */
+export type Standing = { id: string; points: number; spare: number; answered: number };
+
+export type Match = {
+    /** Toplam soru sayısı ve soru başına süre */
+    total: number;
+    answerMs: number;
+    /** Şimdiye kadar açılan sorular */
+    steps: MatchStep[];
+    /** Süresi biten sorulara göre sıralama */
+    board: Standing[];
+};
+
+/** Maçta i. sorunun açıldığı an (ms) */
+export const stepOpens = (startsAt: number, i: number, answerMs: number) =>
+    startsAt + i * (answerMs + STEP_REVEAL_MS);
+/** Maçta i. sorunun kapandığı an (ms) */
+export const stepCloses = (startsAt: number, i: number, answerMs: number) =>
+    stepOpens(startsAt, i, answerMs) + answerMs;
+
+/** Maçın şu anki sorusu ve evresi */
+export function matchPhase(
+    now: number,
+    startsAt: number,
+    answerMs: number,
+    total: number
+): { index: number; phase: "countdown" | "open" | "reveal" } {
+    if (now < startsAt) return { index: 0, phase: "countdown" };
+    const i = Math.min(total - 1, Math.floor((now - startsAt) / (answerMs + STEP_REVEAL_MS)));
+    return { index: i, phase: now < stepCloses(startsAt, i, answerMs) ? "open" : "reveal" };
+}
+
+/** Sıralama: önce puan, eşitlikte averaj (kalan süre toplamı) */
+export const byStanding = (a: Standing, b: Standing) => b.points - a.points || b.spare - a.spare;
 
 export type GameState = {
     now: number;
@@ -135,9 +198,28 @@ export function formatGuess(n: number): string {
     return n.toLocaleString("tr-TR", { maximumFractionDigits: 3, useGrouping: Math.abs(n) >= 10_000 });
 }
 
-/** Koşu başladıktan elapsedMs sonra en fazla kaç dokunuş sayılır */
+/** Koşu başladıktan elapsedMs sonra en fazla kaç kaydırma sayılır */
 export function tapCap(elapsedMs: number, goal: number): number {
     return Math.min(goal, Math.max(0, Math.ceil((elapsedMs / 1000) * RACE_MAX_TPS) + 3));
+}
+
+/** Koşu başladıktan elapsedMs sonra halat çekmede en fazla kaç çekiş sayılır */
+export function tugCap(elapsedMs: number): number {
+    return Math.max(0, Math.ceil((elapsedMs / 1000) * TUG_MAX_PPS) + 2);
+}
+
+/**
+ * Halat çekme skoru: takım başına kişi başı ortalama çekiş (takımlar eşit değilse adil olsun).
+ * pos: -1 ip tamamen kırmızıda, +1 tamamen mavide.
+ */
+export function tugScore(tug: { red: string[]; blue: string[]; pulls: Record<string, number> }) {
+    const avg = (ids: string[]) =>
+        ids.length ? ids.reduce((sum, id) => sum + (tug.pulls[id] ?? 0), 0) / ids.length : 0;
+    const red = avg(tug.red);
+    const blue = avg(tug.blue);
+    const pos = Math.max(-1, Math.min(1, (blue - red) / TUG_SPREAD));
+    const leader: TugTeam | null = red > blue ? "red" : blue > red ? "blue" : null;
+    return { red, blue, pos, leader };
 }
 
 /** Yarış sıralaması: önce bitirenler (bitiş anına göre), sonra en çok dokunan */
