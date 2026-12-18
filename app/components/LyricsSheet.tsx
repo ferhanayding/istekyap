@@ -102,31 +102,53 @@ function LyricsSheet({
     onClose: () => void;
 }) {
     const [state, setState] = useState<State>({ status: "loading" });
+    // "Tekrar dene" ile artar, sözler yeniden istenir
+    const [attempt, setAttempt] = useState(0);
     const t = useT();
 
+    // Kalabalıkta söz servisi bir an cevap vermeyebilir: hata gösterilmeden önce kendiliğinden iki
+    // kez daha denenir (sunucu bu arada sözü almış olur). Bulunamadı cevabı tekrar denenmez.
     useEffect(() => {
-        const ctrl = new AbortController();
+        let closed = false;
+        let current: AbortController | null = null;
+        let timer: ReturnType<typeof setTimeout> | undefined;
         const params = new URLSearchParams({ name: song.name, artists: song.artists });
-        fetch(`/api/lyrics?${params}`, { signal: ctrl.signal })
-            .then(async (res) => {
-                const data = await res.json();
-                if (!res.ok) throw new Error();
-                if (data.ok) {
-                    setState({
-                        status: "ok",
-                        title: data.song.title,
-                        artist: data.song.artist,
-                        lyrics: data.song.lyrics,
-                    });
-                } else {
-                    setState({ status: "missing", instrumental: data.reason === "instrumental" });
-                }
-            })
-            .catch((e) => {
-                if ((e as Error).name !== "AbortError") setState({ status: "error" });
-            });
-        return () => ctrl.abort();
-    }, [song]);
+
+        const run = (n: number) => {
+            const ctrl = new AbortController();
+            current = ctrl;
+            // Takılan istek sonsuza kadar beklemesin
+            const limit = setTimeout(() => ctrl.abort(), 20_000);
+            fetch(`/api/lyrics?${params}`, { signal: ctrl.signal })
+                .then(async (res) => {
+                    const data = await res.json();
+                    if (!res.ok) throw new Error();
+                    if (closed) return;
+                    if (data.ok) {
+                        setState({
+                            status: "ok",
+                            title: data.song.title,
+                            artist: data.song.artist,
+                            lyrics: data.song.lyrics,
+                        });
+                    } else {
+                        setState({ status: "missing", instrumental: data.reason === "instrumental" });
+                    }
+                })
+                .catch(() => {
+                    if (closed) return; // pencere kapatıldı
+                    if (n < 2) timer = setTimeout(() => run(n + 1), n === 0 ? 1500 : 3000);
+                    else setState({ status: "error" });
+                })
+                .finally(() => clearTimeout(limit));
+        };
+        run(0);
+        return () => {
+            closed = true;
+            current?.abort();
+            clearTimeout(timer);
+        };
+    }, [song, attempt]);
 
     // Esc ile kapanır, arkadaki sayfa kaymaz
     useEffect(() => {
@@ -247,7 +269,19 @@ function LyricsSheet({
                             <p className="text-sm text-muted">
                                 {t("Sözler şu an alınamadı.")}
                             </p>
-                            {google}
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setState({ status: "loading" });
+                                        setAttempt((a) => a + 1);
+                                    }}
+                                    className="mt-4 inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-extrabold text-on-accent transition active:scale-95"
+                                >
+                                    {t("Tekrar dene")}
+                                </button>
+                                {google}
+                            </div>
                         </div>
                     )}
                 </div>

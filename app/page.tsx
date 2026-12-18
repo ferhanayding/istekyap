@@ -11,6 +11,7 @@ import { LyricsProvider } from "./components/LyricsSheet";
 import { getAppFlags } from "@/lib/app-flags";
 import { MineProvider } from "@/lib/my-requests";
 import PollCard from "./components/PollCard";
+import GameHub from "./components/game/GameHub";
 import { LangProvider } from "@/lib/i18n";
 
 export default async function Home() {
@@ -36,6 +37,7 @@ export default async function Home() {
                     <FollowUs />
                     <RequestButton />
                     <PollCard />
+                    <GameHub />
                     <AppTabs playlist={<PlaylistSection />} />
                   </MineProvider>
                 </LyricsProvider>

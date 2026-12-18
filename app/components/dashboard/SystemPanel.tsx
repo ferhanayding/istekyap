@@ -13,6 +13,7 @@ import {
 import { MAX_NEXT_SHOW } from "@/lib/visitor-types";
 import EqBars from "../EqBars";
 import StoryButton from "./StoryButton";
+import GameDash from "./GameDash";
 
 // "Geceyi bitir"den sonra geri alma süresi (sunucudaki UNDO_END_MS ile aynı)
 const UNDO_MS = 10 * 60_000;
@@ -344,6 +345,9 @@ export default function SystemPanel({
                     <StoryButton className="mt-2 w-full" />
                 )}
             </div>
+
+            {/* Oyunlar: "Kim Sarhoş Olmak İster?" (oyunu aç, challenge başlat, kazanan) */}
+            <GameDash />
 
             {/* Anahtarlar: gece başlat/bitir bunları kendisi açıp kapatır, gece içinde elle de değişir */}
             <div className="rounded-lg bg-surface px-4 py-1">

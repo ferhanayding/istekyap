@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
 import { getOrCreateDeviceId } from "@/lib/device";
 import { getTrackById } from "@/lib/search";
@@ -12,6 +12,7 @@ import { MAX_REQUEST_LIMIT, MAX_REQUEST_WINDOW_MIN } from "@/lib/request-limit";
 import { readAtHeader } from "@/lib/fresh";
 import { MAX_REQUEST_NOTE, cleanNote, hasLink } from "@/lib/visitor-types";
 import { fold } from "@/lib/fold";
+import { warmLyrics } from "@/lib/lrclib";
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 
 // Özel istek: bu sanatçıların şarkıları (ortak şarkılar dahil) istenemez, yerine şaka mesajı çıkar.
@@ -219,11 +220,10 @@ export async function POST(req: NextRequest) {
     const { note } = noteResult;
 
     try {
-        // Şarkı ve playlist aynı anda (playlist önbellekte, çoğu zaman anında gelir)
-        const [track, index] = await Promise.all([
-            getTrackById(id),
-            getPlaylistIndex().catch(() => null),
-        ]);
+        // Önce playlist (önbellekte, çoğu zaman anında gelir): playlistteki şarkı için Spotify'a
+        // hiç gidilmez, bilgisi zaten elimizde. Kalabalık gecede Spotify'a giden yük azalır.
+        const index = await getPlaylistIndex().catch(() => null);
+        const track = index?.byId.get(id) ?? (await getTrackById(id));
         if (!track) {
             return NextResponse.json({ error: "Şarkı bulunamadı." }, { status: 404 });
         }
@@ -281,6 +281,8 @@ export async function POST(req: NextRequest) {
                 await saveNote(track.id, deviceId, note).catch((e) => console.error(e));
             }
             notifyLive("requests");
+            // Yeni istenen şarkının sözleri şimdiden alınsın: çalınınca hazır olsun
+            if (r.result === "created") after(() => warmLyrics(track.name, track.artists));
         }
 
         // Kontrolle istek arasında reddedildiyse (çok dar bir an)

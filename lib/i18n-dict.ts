@@ -275,6 +275,121 @@ export const DICT = {
     ", senin oyun": { en: ", your vote", az: ", sənin səsin" },
     Oyun: { en: "Your vote", az: "Səsin" },
 
+    // Oyunlar: "Kim Sarhoş Olmak İster?" (oyun adı ve sorular çevrilmez)
+    "{n} kişi oyunda": { en: ["{n} player", "{n} players"], az: "{n} nəfər oyunda" },
+    "Oyun başlıyor! Katıl, kazanana shot bizden 🥃": {
+        en: "The game is starting! Join, the winner gets a shot on us 🥃",
+        az: "Oyun başlayır! Qoşul, qalibə şot bizdən 🥃",
+    },
+    "{game} sürüyor!": { en: "{game} is on!", az: "{game} davam edir!" },
+    "Son kazanan:": { en: "Last winner:", az: "Son qalib:" },
+    "Grup bir oyun başlatınca ekranın açılacak.": {
+        en: "Your screen opens when the band starts a game.",
+        az: "Qrup oyun başladanda ekranın açılacaq.",
+    },
+    "Oyundasın:": { en: "You're in as:", az: "Oyundasan:" },
+    "İsmi değiştir": { en: "Change name", az: "Adı dəyiş" },
+    "Oyuna dön": { en: "Back to the game", az: "Oyuna qayıt" },
+    "İsmini değiştir, herkes bu isimle görecek.": {
+        en: "Change your name; everyone will see this one.",
+        az: "Adını dəyiş, hamı bu adı görəcək.",
+    },
+    "Rastgele isim": { en: "Random name", az: "Təsadüfi ad" },
+    "Yazmazsan bu komik isimle oynarsın.": {
+        en: "Leave it and you'll play with this funny name.",
+        az: "Yazmasan, bu gülməli adla oynayacaqsan.",
+    },
+    Kaydet: { en: "Save", az: "Yadda saxla" },
+    "Şimdi değil": { en: "Not now", az: "İndi yox" },
+    Katıl: { en: "Join", az: "Qoşul" },
+    İzle: { en: "Watch", az: "İzlə" },
+    Sonuçlar: { en: "Results", az: "Nəticələr" },
+    Kazanan: { en: "Winner", az: "Qalib" },
+    Sen: { en: "You", az: "Sən" },
+    "Kalan {s} sn": { en: "{s}s left", az: "{s} san qalıb" },
+    "Bu sefer kazanan çıkmadı.": { en: "No winner this time.", az: "Bu dəfə qalib çıxmadı." },
+    "Sen kazandın! Shot'ını bardan al 🥃": {
+        en: "You won! Grab your shot at the bar 🥃",
+        az: "Sən qalib gəldin! Şotunu bardan götür 🥃",
+    },
+    "İzliyorsun. Bir sonraki oyuna katılabilirsin.": {
+        en: "You're watching. You can join the next game.",
+        az: "İzləyirsən. Növbəti oyuna qoşula bilərsən.",
+    },
+    // At yarışı
+    "At yarışı": { en: "Horse race", az: "At yarışı" },
+    "Yarış bitti": { en: "Race over", az: "Yarış bitdi" },
+    "İlk bitiren: {name}": { en: "First home: {name}", az: "İlk bitirən: {name}" },
+    "Atını koşturmak için hızlı hızlı dokun": {
+        en: "Tap fast to make your horse run",
+        az: "Atını qaçırmaq üçün tez-tez toxun",
+    },
+    "Hazır ol!": { en: "Get ready!", az: "Hazır ol!" },
+    "Bitirdin! 🎉": { en: "You finished! 🎉", az: "Bitirdin! 🎉" },
+    "DOKUN!": { en: "TAP!", az: "TOXUN!" },
+    // Şans çarkı
+    "Şans çarkı": { en: "Wheel of fortune", az: "Bəxt çarxı" },
+    "Çark hazırlanıyor…": { en: "Getting the wheel ready…", az: "Çarx hazırlanır…" },
+    "Çark dönüyor…": { en: "Spinning…", az: "Çarx fırlanır…" },
+    "Çark durdu!": { en: "The wheel stopped!", az: "Çarx dayandı!" },
+    "{n} kişi çarkta": { en: ["{n} on the wheel", "{n} on the wheel"], az: "{n} nəfər çarxda" },
+    // Soru
+    Soru: { en: "Question", az: "Sual" },
+    "Soru geliyor…": { en: "Question coming…", az: "Sual gəlir…" },
+    "En hızlı doğru cevap kazanır!": { en: "Fastest correct answer wins!", az: "Ən tez düz cavab qalib gəlir!" },
+    "Cevaplamak için oyuna katıl.": { en: "Join the game to answer.", az: "Cavab vermək üçün oyuna qoşul." },
+    "Cevabın alındı, sonucu bekle.": {
+        en: "Answer received, wait for the result.",
+        az: "Cavabın qəbul olundu, nəticəni gözlə.",
+    },
+    "Cevap vermedin.": { en: "You didn't answer.", az: "Cavab vermədin." },
+    "Doğru bildin!": { en: "You got it right!", az: "Düz tapdın!" },
+    "Bilemedin.": { en: "Not this time.", az: "Tapa bilmədin." },
+    "{n} kişi cevapladı": { en: "{n} answered", az: "{n} nəfər cavab verdi" },
+    "En hızlı doğrular": { en: "Fastest correct", az: "Ən tez düz cavablar" },
+    // Kim daha yakın
+    "Kim daha yakın?": { en: "Who's closest?", az: "Kim daha yaxındır?" },
+    "En yakın tahmin kazanır!": { en: "Closest guess wins!", az: "Ən yaxın təxmin qalib gəlir!" },
+    "Tahminini yaz": { en: "Type your guess", az: "Təxminini yaz" },
+    "Bir sayı yaz.": { en: "Type a number.", az: "Bir rəqəm yaz." },
+    "Tahminin: {guess}": { en: "Your guess: {guess}", az: "Təxminin: {guess}" },
+    "fark {diff}": { en: "off by {diff}", az: "fərq {diff}" },
+    "Tahmin etmek için oyuna katıl.": { en: "Join the game to guess.", az: "Təxmin etmək üçün oyuna qoşul." },
+    "Tahminin alındı, sonucu bekle.": {
+        en: "Guess received, wait for the result.",
+        az: "Təxminin qəbul olundu, nəticəni gözlə.",
+    },
+    "Tahmin etmedin.": { en: "You didn't guess.", az: "Təxmin etmədin." },
+    "En yakın sendin!": { en: "You were the closest!", az: "Ən yaxın sən idin!" },
+    "Bu sefer başkası daha yakındı.": {
+        en: "Someone else was closer this time.",
+        az: "Bu dəfə başqası daha yaxın idi.",
+    },
+    "Doğru cevap": { en: "Correct answer", az: "Düz cavab" },
+    "En yakın tahminler": { en: "Closest guesses", az: "Ən yaxın təxminlər" },
+    "En uçuk tahmin": { en: "Wildest guess", az: "Ən uçuq təxmin" },
+    // Oyun: sunucudan gelen mesajlar
+    "Şu an açık oyun yok.": { en: "There's no open game right now.", az: "Hazırda açıq oyun yoxdur." },
+    "Bu isim alınmış, başka bir isim yaz.": {
+        en: "That name is taken, pick another.",
+        az: "Bu ad artıq götürülüb, başqa ad yaz.",
+    },
+    "İsim 2 ile 20 karakter arasında olmalı.": {
+        en: "Name must be 2 to 20 characters.",
+        az: "Ad 2 ilə 20 simvol arasında olmalıdır.",
+    },
+    "İsme link eklenemez.": { en: "Links aren't allowed in names.", az: "Ada link əlavə etmək olmaz." },
+    "Oyun doldu.": { en: "The game is full.", az: "Oyun doldu." },
+    "Önce oyuna katıl.": { en: "Join the game first.", az: "Əvvəlcə oyuna qoşul." },
+    "Bu soru bitti.": { en: "This question is over.", az: "Bu sual bitdi." },
+    "Soru daha başlamadı.": { en: "The question hasn't started yet.", az: "Sual hələ başlamayıb." },
+    "Cevap gönderilemedi, tekrar dene.": {
+        en: "Couldn't send your answer, try again.",
+        az: "Cavab göndərilmədi, yenidən yoxla.",
+    },
+    "Katılınamadı, tekrar dene.": { en: "Couldn't join, try again.", az: "Qoşulmaq alınmadı, yenidən yoxla." },
+    "Oyun alınamadı.": { en: "Couldn't load the game.", az: "Oyun yüklənmədi." },
+
     // Kendi isteğim
     "İsteğin şimdi çalıyor: {name}": {
         en: "Your request is playing now: {name}",

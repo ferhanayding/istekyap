@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../Toast";
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Play,
+    RefreshCw,
     Square,
     ThumbsDown,
     ThumbsUp,
@@ -28,7 +29,9 @@ type Song = {
 
 type Filter = "all" | "played" | "unplayed" | "liked" | "disliked";
 type Sort = "playlist" | "likes" | "dislikes" | "newest" | "oldest";
-const POLL_MS = 20_000;
+// Beğeni sayıları bu aralıkla tazelenir. Şarkı listesi tazelenmez: sahne içinde değişmez,
+// sekme açılınca bir kez alınır (gerekirse "Spotify'dan yenile").
+const POLL_MS = 30_000;
 
 const FILTERS: { key: Filter; label: string }[] = [
     { key: "all", label: "Hepsi" },
@@ -56,26 +59,27 @@ const EMPTY: Record<Filter, string> = {
 
 const time = (s: Song) => (s.addedAt ? new Date(s.addedAt).getTime() : 0);
 
-// Başarısız olunca daha sık dene
-const RETRY_MS = 5_000;
+type Track = Omit<Song, "likes" | "dislikes">;
+type Total = { spotify_id: string; likes: number; dislikes: number };
 
-// Son alınan liste bu cihazda saklanır: sayfa açılınca hemen görünür, Spotify ya da sunucu
-// o an cevap vermezse (sahnede) liste kaybolmaz, arkada tazelenmeye devam eder.
-const SAVED_KEY = "istekyap:dash-playlist";
-type Saved = { songs: Song[]; at: number };
+// Son alınan liste bu cihazda saklanır: sayfa açılınca hemen görünür, liste o an alınamazsa
+// (bağlantı koptu vb.) kaybolmaz.
+const SAVED_KEY = "istekyap:dash-tracks";
+type Saved = { tracks: Track[]; at: number };
 
 function readSaved(): Saved | null {
     try {
         const v = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "null") as Saved | null;
-        return v && Array.isArray(v.songs) && typeof v.at === "number" ? v : null;
+        return v && Array.isArray(v.tracks) && typeof v.at === "number" ? v : null;
     } catch {
         return null;
     }
 }
 
-function writeSaved(songs: Song[]) {
+function writeSaved(tracks: Track[], at: number) {
     try {
-        localStorage.setItem(SAVED_KEY, JSON.stringify({ songs, at: Date.now() }));
+        localStorage.setItem(SAVED_KEY, JSON.stringify({ tracks, at }));
+        localStorage.removeItem("istekyap:dash-playlist"); // eski biçim
     } catch {
         // Depolama kapalıysa sessiz geç: liste yine sunucudan gelir
     }
@@ -106,63 +110,124 @@ export default function SongStats({
     picked: Set<string>;
     onPick: (song: { id: string; name: string }) => void;
 }) {
-    const [songs, setSongs] = useState<Song[] | null>(null);
+    const [tracks, setTracks] = useState<Track[] | null>(null);
+    const [totals, setTotals] = useState<Map<string, Total>>(() => new Map());
+    // Gösterilen listenin Spotify'dan alındığı an ve son denemede alınamadı mı
+    const [listAt, setListAt] = useState<number | null>(null);
+    const [listFailed, setListFailed] = useState(false);
     const [filter, setFilter] = useState<Filter>("all");
     const [sort, setSort] = useState<Sort>("playlist");
-    const [error, setError] = useState<string | null>(null);
-    // Gösterilen liste sunucudan değil bu cihazdaki kayıttan geldiyse kaydın zamanı
-    const [savedAt, setSavedAt] = useState<number | null>(null);
     const [now, setNow] = useState(0);
     const router = useRouter();
-    const toast = useToast();
-    useEffect(() => {
-        if (error) toast.error(error);
-    }, [error, toast]);
     const playedSet = useMemo(() => new Set(played), [played]);
 
-    const load = useCallback(async () => {
+    const [refreshing, setRefreshing] = useState(false);
+    const toast = useToast();
+    const listFailedRef = useRef(false);
+
+    function showList(list: Track[], at: number) {
+        setTracks(list);
+        setListAt(at);
+        setListFailed(false);
+        listFailedRef.current = false;
+        writeSaved(list, at);
+    }
+
+    // Şarkılar /api/playlist'ten: ziyaretçi sayfası gibi Vercel CDN'deki hazır kopya (veritabanındaki
+    // son listeden üretilir), Spotify beklenmez. Sekme açılınca bir kez alınır.
+    const loadList = useCallback(async () => {
         try {
-            const res = await fetch("/api/dashboard/songs", { cache: "no-store" });
+            const res = await fetch("/api/playlist");
+            const data = (await res.json().catch(() => null)) as {
+                tracks?: Track[];
+                fetchedAt?: number;
+            } | null;
+            if (!res.ok || !Array.isArray(data?.tracks)) throw new Error();
+            showList(data.tracks, data.fetchedAt || Date.now());
+        } catch {
+            setListFailed(true);
+            listFailedRef.current = true;
+        }
+        setNow(Date.now());
+    }, []);
+
+    // Beğeni sayıları ayrı, sadece veritabanından
+    const loadTotals = useCallback(async () => {
+        try {
+            const res = await fetch("/api/dashboard/vote-totals", { cache: "no-store" });
             if (res.status === 401) {
                 router.replace("/login");
                 return;
             }
             const data: unknown = await res.json().catch(() => null);
-            if (!res.ok || !Array.isArray(data)) {
-                throw new Error((data as { error?: string } | null)?.error);
-            }
-            setSongs(data as Song[]);
-            writeSaved(data as Song[]);
-            setSavedAt(null);
-            setNow(Date.now());
-            setError(null);
-        } catch (e) {
-            setError((e as Error).message || "Playlist alınamadı, tekrar deneniyor.");
+            if (!res.ok || !Array.isArray(data)) return;
+            setTotals(new Map((data as Total[]).map((v) => [v.spotify_id, v])));
+        } catch {
+            // Sessiz geç: sayılar bir sonraki turda gelir
         }
     }, [router]);
 
-    // Önce bu cihazdaki son liste (anında), sonra sunucudan tazesi
+    // Önce bu cihazdaki son liste (anında), sonra sunucudaki; beğeniler 30 saniyede bir.
+    // Liste alınamadıysa o da beğenilerle birlikte yeniden denenir.
     useEffect(() => {
         const first = setTimeout(() => {
             const saved = readSaved();
             if (saved) {
-                setSongs(saved.songs);
-                setSavedAt(saved.at);
+                setTracks(saved.tracks);
+                setListAt(saved.at);
                 setNow(Date.now());
             }
-            void load();
+            void loadList();
+            void loadTotals();
         }, 0);
-        return () => clearTimeout(first);
-    }, [load]);
-
-    // Normalde 20 saniyede bir, hata varken 5 saniyede bir
-    const failing = error !== null;
-    useEffect(() => {
         const timer = setInterval(() => {
-            if (!document.hidden) load();
-        }, failing ? RETRY_MS : POLL_MS);
-        return () => clearInterval(timer);
-    }, [load, failing]);
+            if (document.hidden) return;
+            void loadTotals();
+            if (listFailedRef.current) void loadList();
+        }, POLL_MS);
+        return () => {
+            clearTimeout(first);
+            clearInterval(timer);
+        };
+    }, [loadList, loadTotals]);
+
+    // Spotify'da playlist değiştiyse hemen al (normalde "Geceyi başlat" ve günlük tazeleme yeter)
+    async function refreshFromSpotify() {
+        setRefreshing(true);
+        try {
+            const res = await fetch("/api/dashboard/playlist", { method: "POST" });
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+            const data = (await res.json().catch(() => null)) as {
+                tracks?: Track[];
+                fetchedAt?: number;
+                error?: string;
+            } | null;
+            if (!res.ok || !Array.isArray(data?.tracks)) {
+                toast.error(data?.error ?? "Spotify'a ulaşılamadı, liste değişmedi.");
+                return;
+            }
+            showList(data.tracks, data.fetchedAt || Date.now());
+            setNow(Date.now());
+            toast.success(`Playlist Spotify'dan alındı: ${data.tracks.length} şarkı`);
+        } catch {
+            toast.error("Spotify'a ulaşılamadı, liste değişmedi.");
+        } finally {
+            setRefreshing(false);
+        }
+    }
+
+    const songs = useMemo<Song[] | null>(
+        () =>
+            tracks?.map((t) => ({
+                ...t,
+                likes: totals.get(t.id)?.likes ?? 0,
+                dislikes: totals.get(t.id)?.dislikes ?? 0,
+            })) ?? null,
+        [tracks, totals]
+    );
 
     const match = (s: Song, f: Filter) => {
         if (f === "all") return true;
@@ -256,26 +321,33 @@ export default function SongStats({
             </div>
 
             {/* Sunucu cevap vermiyor ama bu cihazda kayıtlı liste var: o gösteriliyor */}
-            {songs !== null && savedAt !== null && error && (
-                <p
-                    role="status"
-                    className="mb-2 shrink-0 rounded-lg bg-raised px-3 py-2 text-xs font-bold text-muted"
+            {/* Listenin Spotify'dan ne zaman alındığı ve elle yenileme */}
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 text-xs text-faint">
+                <span className="min-w-0 truncate">
+                    {listAt !== null && `Spotify'dan alındı: ${savedFmt.format(listAt)}`}
+                    {listFailed && songs !== null && " · şu an tazelenemedi"}
+                </span>
+                <button
+                    type="button"
+                    onClick={() => void refreshFromSpotify()}
+                    disabled={refreshing}
+                    className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 font-bold text-ink transition hover:bg-line active:scale-95 disabled:opacity-60"
                 >
-                    Spotify&apos;a ulaşılamadı. {savedFmt.format(savedAt)} tarihinde kaydedilen liste
-                    gösteriliyor, arkada tekrar deneniyor. Çalma ve onaylama çalışır.
-                </p>
-            )}
+                    <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+                    Spotify&apos;dan yenile
+                </button>
+            </div>
 
             <div className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
                 {songs === null ? (
-                    error ? (
-                        // Hiç liste yok ve sunucu cevap vermiyor: sonsuz iskelet yerine ne olduğu
+                    listFailed ? (
+                        // Hiç liste yok ve alınamıyor: sonsuz iskelet yerine ne olduğu
                         <div className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
-                            <p>{error}</p>
-                            <p className="mt-1 text-xs text-faint">5 saniyede bir kendiliğinden deneniyor.</p>
+                            <p>Playlist şu an alınamadı.</p>
+                            <p className="mt-1 text-xs text-faint">30 saniyede bir kendiliğinden deneniyor.</p>
                             <button
                                 type="button"
-                                onClick={() => void load()}
+                                onClick={() => void loadList()}
                                 className="mt-3 h-9 rounded-full bg-accent px-4 text-xs font-extrabold text-on-accent transition active:scale-95"
                             >
                                 Şimdi dene

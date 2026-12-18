@@ -2,7 +2,7 @@ import "server-only";
 import { getPlaylist } from "@/lib/playlist";
 import type { Track } from "@/lib/spotify";
 
-type Index = { ids: Set<string>; keys: Set<string> };
+type Index = { ids: Set<string>; keys: Set<string>; byId: Map<string, Track> };
 type Candidate = Pick<Track, "id" | "name" | "artists">;
 
 // Harf ve rakam dışındaki her şeyi at: "Şarkı (Live)!" -> "şarkı live"
@@ -20,6 +20,7 @@ export async function getPlaylistIndex(): Promise<Index> {
     const index: Index = {
         ids: new Set(tracks.map((t) => t.id)),
         keys: new Set(tracks.map(keyOf)),
+        byId: new Map(tracks.map((t) => [t.id, t])),
     };
     built = { fetchedAt, index };
     return index;

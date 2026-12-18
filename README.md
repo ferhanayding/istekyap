@@ -16,10 +16,19 @@ Uygulamanın kullanıcı gözünden anlatımı (nasıl anlatılır, SSS, gece ak
 - Gece kapalıyken en üstte "Canlı müzik başlayınca istek yapma ve oy verme açılacak" uyarısı ve başlığın altında grubun Instagram'ı büyük bir kutuda ("Bizi Instagram'da takip edebilirsiniz 😃"). Gece açılınca kutu kalkar, başlıktaki küçük Instagram düğmesi geri gelir
 - Link paylaşılınca (WhatsApp, Instagram, X) önizleme görseli çıkar: `app/opengraph-image.tsx`, derlemede bir kez üretilir
 
+**Oyunlar: "Kim Sarhoş Olmak İster?"** (kazanana shot)
+- Dashboard → Sistem → **Oyunu aç**: sitedeki herkesin ekranına "Katıl" penceresi düşer. Herkes bir isim yazar; yazmayana "HızlıKaplumbağa 61" gibi komik, rastgele bir isim gelir (100 isim, `lib/game-types.ts`). İsim sonradan değiştirilebilir; küfür/link içeremez, oyunda tekildir (en fazla 150 kişi).
+- Sonra grup challenge başlatır, katılanların ekranında oyun açılır; kazananın adı herkesin ekranında ve dashboard'da çıkar. Her challenge en fazla 30 saniye:
+  - **At yarışı**: 4 sn geri sayım, ekrana dokundukça at koşar, bitiş 100 dokunuş. İlk bitirenin adı dashboard'da hemen görünür; ondan sonra 3 sn daha sürer, kimse bitiremezse 25 sn'de biter (en çok koşan kazanır). Dokunuşlar telefonda anında sayılır, sunucuya saniyede bir toplu gider; sunucu saniyede en fazla 14 dokunuş sayar.
+  - **Şans çarkı**: kazanan sunucuda çekilir, herkesin telefonunda çark aynı anda döner ve aynı isimde durur (7 sn).
+  - **Soru**: 4 şık, 15 sn; ilk cevap geçerli, en hızlı doğru bilen kazanır, herkes cevaplarsa erken biter. 115 soru (`lib/game-questions.ts`): 50 müzik dışı, komik ve şaşırtıcı genel kültür sorusu (hayvanlar, yeme içme, tarih, bizden, tuhaf korkular) ve 65 Azerbaycan sorusu (Türkçeyle karışan kelimeler: "sok" ne demek, "sabah" ne zaman; Azerbaycan'ı tanı: Odlar Yurdu, Novruz, Yanar Dağ). Dashboard soruyu sıra numarasıyla seçtiği için yeni soruları listenin sonuna ekle. Dashboard'dan rastgele (sorulmamışlardan) ya da listeden seçilir; doğru cevap grupta görünür, ziyaretçiye soru bitince gider. Sorular Türkçedir.
+  - **Kim daha yakın?**: sayı sorusu ("Fillerin hamilelik süresi kaç ay?"), 20 sn. Herkes bir sayı yazar (Türkçe yazım: "1.500", "8,2"); doğru sayıya en yakın tahmin kazanır, eşitlikte önce gönderen. Bitince doğru cevap, en yakın 3 tahmin ve "en uçuk tahmin" görünür. 100 soru (`lib/game-guesses.ts`), dashboard'dan rastgele ya da listeden seçilir. Tahminler `/api/game/guess`'e gider.
+- Oyuncuların yeri saniyede bir `/api/game`'den gelir (CDN'de 1 sn saklanır, herkese aynı cevap). Canlı sinyal sadece oyun açılınca, challenge başlayınca, biri bitirince ve bitince gider.
+
 **Dashboard (`/dashboard`, giriş gerekli)**
 - İstekler: onayla, reddet, sil, çal. İsteyenlerin notları kartın altında; "Ben de" diyen biri not yazınca istek yeni gelmiş gibi vurgulanır ve ses çalar
 - **Gecenin Instagram kartı**: Sistem'de gece bitince, İstatistik'te "Bu gece / Son gece" altında. Hikâye boyutunda (1080×1920) görsel: tarih, kaç şarkı çalındı, kaç istek, kaç kişi, kaç beğeni, en çok istenen ve en çok beğenilen şarkı. Telefonda "Paylaş" ile doğrudan Instagram'a, bilgisayarda "İndir"
-- Playlist: şarkı başına bugüne kadarki beğeni/beğenmeme (sitede görünenle aynı; gecelik döküm İstatistik'te), filtre ve sıralama. Son alınan liste cihazda saklanır: sayfa açılınca hemen görünür, Spotify o an cevap vermezse kayıtlı liste bir uyarıyla gösterilir ve 5 saniyede bir tekrar denenir (sunucuda yeni açılan bir örneğin önbelleği boşken Spotify'a ulaşamaması dashboard'u boş bırakıyordu)
+- Playlist: şarkı başına bugüne kadarki beğeni/beğenmeme (sitede görünenle aynı; gecelik döküm İstatistik'te), filtre ve sıralama. Şarkılar `/api/playlist`'ten (CDN'deki hazır kopya, Spotify beklenmez) sekme açılınca bir kez gelir; beğeni sayıları `/api/dashboard/vote-totals`'tan (sadece veritabanı) 30 saniyede bir. Listenin Spotify'dan ne zaman alındığı yazar; playlist Spotify'da değiştiyse **Spotify'dan yenile** ile hemen alınır. Son alınan liste cihazda da saklanır: sayfa açılınca hemen görünür
 - İstatistik: bu gece / tüm zamanlar, saat saat istekler, en çok istenen / beğenilen / çalınan, geçmiş geceler
 - Yorumlar
 - Sistem: tek buton **Geceyi başlat / Geceyi bitir**, altında elle değiştirilebilen anahtarlar (istek alma, oylama, playlist), "Gelişmiş" altında kalıcı silme butonları
@@ -38,13 +47,16 @@ Uygulamanın kullanıcı gözünden anlatımı (nasıl anlatılır, SSS, gece ak
 | Supabase Auth | Dashboard girişi (e-posta + şifre) |
 | Supabase Realtime (Broadcast) | "Liste değişti" sinyali, `istek-yap` kanalı |
 | Spotify Web API | Şarkı arama ve playlist |
-| LRCLIB | Şarkı sözleri (anahtar istemez) |
+| LRCLIB | Şarkı sözleri (anahtar istemez). Bulunan söz veritabanında kalıcı saklanır (`lyrics_cache`), aynı şarkı için aynı anda gelen istekler tek sorguda birleşir; şarkı istenince, çalınınca ve gece başlarken (playlist) sözler önceden alınır. Telefonda geçici hata olursa pencere iki kez daha dener, sonra "Tekrar dene" gösterir |
 | Google Fonts | Paylaşım görsellerinin yazı tipi (`lib/og.tsx`: sadece görseldeki harfler indirilir, alınamazsa görsel varsayılan yazı tipiyle çıkar) |
 
 Akış: Telefon `/api/requests`'e istek atar → sunucu veritabanına yazar → Realtime kanalına `changed` sinyali (`v` sürüm numarasıyla) gönderir → açık sayfalar ve dashboard listeyi `?v=` ile yeniden çeker; aynı `v`'yi isteyen herkese Vercel CDN tek cevap verir. Canlı bağlantı varken sayfalar sadece dakikada bir yedek kontrol yapar, bağlantı koparsa 5–10 saniyelik yoklamaya döner. Arka plandaki sekme hiç istek atmaz (dashboard hariç: yeni istek sesi için).
 
 Hız için:
 - Ana sayfa tamamen hazır (statik) HTML'dir. Spotify playlist'i (`lib/playlist.ts`) ve istek/oylama/playlist anahtarları (`lib/app-flags.ts`) bu HTML'e gömülür: playlist en geç 2 dakikada bir, anahtarlar dashboard'dan değişince hemen yenilenir.
+- Playlist sahne içinde değişmez (haftada bir gibi güncellenir), bu yüzden Spotify'a nadiren gidilir (`lib/playlist.ts`): son alınan liste veritabanında durur (`playlist_snapshot`) ve ana sayfa, arama, istek, dashboard hep onu okur. Spotify'dan tazelenme: "Geceyi başlat"ta, dashboard'daki "Spotify'dan yenile" ile ve kayıt 1 günden eskiyse. Spotify o an cevap vermezse kayıttaki liste kullanılır.
+- Playlist ayrıca `/api/playlist` adresinde aynı yöntemle hazır durur (dashboard buradan okur). Tazeleme sırasında Spotify cevap vermezse son başarılı liste verilmeye devam eder. Dashboard'ın listeyi her açılışta sunucu üzerinden Spotify'dan istemesi kalabalık gecelerde boş kalmasına yol açıyordu: Vercel yeni sunucu örnekleri açınca her birinin belleği boş başlar ve o an Spotify'a gider.
+- İstek gelince şarkı playlistteyse bilgisi playlistten alınır, Spotify'a sorulmaz; sadece playlist dışı şarkılar Spotify'dan doğrulanır.
 - İlk veriler (`/api/state`, `/api/requests`, `/api/votes`) JS yüklenir yüklenmez istenir (`lib/early-fetch.ts`), Realtime kütüphanesi sayfa açıldıktan sonra ayrı yüklenir.
 - Dashboard API'leri girişi `getClaims` ile sunucuda doğrular (Supabase'e ayrıca gitmez).
 
@@ -103,6 +115,8 @@ Sonradan eklenenler yerel `supabase/` klasöründe durur. Klasör `.gitignore`'d
 9. `supabase/oy-toplamlari.sql` — `song_vote_totals` görünümü: şarkı başına bugüne kadarki beğeni/beğenmeme tek sorguda. Çalıştırılmadıysa toplam `vote_history` + `song_vote_counts`'tan uygulamada hesaplanır
 10. `supabase/gece-geri-alma.sql` — `end_requests_open`, `end_voting_open`: "Geceyi bitir" geri alınınca istek alma ve oylama bitirmeden önceki hâline döner. Çalıştırılmadıysa geri alınca ikisi de açılır
 11. `supabase/istek-notu.sql` — `request_devices.note`: isteğe eklenen not (en fazla 50 karakter, isteyen her cihazın notu ayrı). Çalıştırılmadıysa istekler yine gider, sadece notlar kaydedilmez
+12. `supabase/onbellek.sql` — `playlist_snapshot` ve `lyrics_cache`: playlist ve şarkı sözleri veritabanında saklanır, kalabalık gecede Spotify'a ve LRCLIB'e tekrar tekrar gidilmez. Çalıştırılmadıysa her şey eskisi gibi doğrudan Spotify ve LRCLIB'den gelir
+13. `supabase/oyunlar.sql` — `game_sessions`, `game_players`, `game_rounds`, `game_entries`: "Kim Sarhoş Olmak İster?". Çalıştırılmadıysa oyunlar kapalı kalır (dashboard uyarır) "Kim daha yakın" eklenmeden önce çalıştırıldıysa bir kez daha çalıştır (tahmin sütununu ve yeni oyun türünü ekler).
 
 ### Ziyaretçi tarafındaki küçük özellikler
 
@@ -123,9 +137,9 @@ app/
   dashboard/               yönetim paneli
   login/                   dashboard girişi
   api/
-    requests/  search/  votes/  comments/  lyrics/  state/   herkese açık API
+    requests/  search/  votes/  comments/  lyrics/  state/  playlist/  game/   herkese açık API
     requests/history/      Eski istekler
-    dashboard/ (requests, songs, stats, system, comments, story)       giriş gerektiren API (story: gecenin Instagram kartı)
+    dashboard/ (requests, vote-totals, playlist, stats, system, comments, story, game)  giriş gerektiren API
     auth/                  Spotify refresh token alma (sadece npm run dev ile çalışır)
   components/              arayüz bileşenleri (dashboard/ altında panel bileşenleri)
 lib/

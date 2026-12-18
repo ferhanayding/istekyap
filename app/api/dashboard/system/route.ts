@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { clearAppStateCache, getAppState } from "@/lib/app-state";
 import { clearVoteTotalsCache } from "@/lib/votes";
@@ -9,6 +9,8 @@ import { FLAGS_TAG } from "@/lib/app-flags";
 import { getTrackById } from "@/lib/search";
 import type { Track } from "@/lib/spotify";
 import { getPlaylistIndex, isInPlaylist } from "@/lib/playlist-index";
+import { getPlaylist, refreshPlaylist } from "@/lib/playlist";
+import { warmLyrics, warmMany } from "@/lib/lrclib";
 import {
     clearPlayedTonight,
     finishRequest,
@@ -104,6 +106,12 @@ const NIGHT_CLOSED = "Gece kapalı. Önce Sistem sekmesinden geceyi başlat.";
 const NEED_FEATURES_SQL = "Önce Supabase'de supabase/yeni-ozellikler.sql dosyasını çalıştır.";
 const NEED_LIMIT_SQL = "Önce Supabase'de supabase/istek-siniri.sql dosyasını çalıştır.";
 const NEED_SQL = "Önce Supabase'de supabase/gece.sql dosyasını çalıştır.";
+
+// Playlistteki şarkının bilgisi zaten elde: Spotify'a sadece playlist dışı şarkı için gidilir
+async function trackFor(id: string): Promise<Track | null> {
+    const index = await getPlaylistIndex().catch(() => null);
+    return index?.byId.get(id) ?? (await getTrackById(id).catch(() => null));
+}
 
 async function updateState(fields: Record<string, unknown>) {
     const { error } = await supabaseAdmin
@@ -325,6 +333,18 @@ export async function POST(req: NextRequest) {
                 const failed = steps.find((r) => r.error);
                 if (failed?.error) throw failed.error;
                 clearVoteTotalsCache();
+                // Sahneden önce playlist Spotify'dan bir kez tazelenir (sahne içinde değişmez),
+                // sözü henüz saklanmamış şarkılar da arkadan alınır. Gece başlatma bunları beklemez;
+                // Spotify cevap vermezse kayıttaki liste kullanılır.
+                after(async () => {
+                    const playlist = await refreshPlaylist()
+                        .catch((e) => {
+                            console.error(e);
+                            return getPlaylist();
+                        })
+                        .catch(() => null);
+                    if (playlist) await warmMany(playlist.tracks);
+                });
                 break;
             }
 
@@ -407,7 +427,7 @@ export async function POST(req: NextRequest) {
                 // Birbirinden bağımsız adımlar aynı anda yapılır: buton hızlı cevap verir
                 const [current, track] = await Promise.all([
                     getAppState({ fresh: true }),
-                    getTrackById(id).catch(() => null),
+                    trackFor(id),
                 ]);
                 // Gece kapalıyken çalınan şarkı "çalındı" diye işaretlenir ve istatistiğe
                 // hiçbir geceye ait olmadan yazılırdı
@@ -426,6 +446,8 @@ export async function POST(req: NextRequest) {
                         track?.cover ?? null
                     ),
                 ]);
+                // Çalmaya başlayınca herkes "Sözler"e basar: sözler hazır dursun
+                if (track) after(() => warmLyrics(track.name, track.artists));
                 break;
             }
 

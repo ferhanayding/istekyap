@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { LIVE_CHANNEL, LIVE_EVENT, type LiveTopic } from "@/lib/live-topics";
+import { LIVE_CHANNEL, LIVE_EVENT, LIVE_TOPICS, type LiveTopic } from "@/lib/live-topics";
 
 // v: sinyalin sürümü (sunucudaki zaman damgası). Aynı sinyali alan herkes aynı v ile
 // ister, böylece Vercel CDN tek cevabı herkese verir.
@@ -22,12 +22,7 @@ function setConnected(v: boolean) {
     if (v && wasConnected) {
         // 5 sn'lik dilim: aynı anda yeniden bağlanan telefonlar aynı adresi ister
         const v = Math.floor(Date.now() / 5000) * 5000;
-        listeners.forEach((l) => {
-            l("requests", v);
-            l("state", v);
-            l("poll", v);
-            l("comments", v);
-        });
+        listeners.forEach((l) => LIVE_TOPICS.forEach((t) => l(t, v)));
     }
     if (v) wasConnected = true;
 }
@@ -53,9 +48,7 @@ function ensureChannel() {
                     if (!Array.isArray(topics)) return;
                     const v = typeof payload?.v === "number" ? payload.v : Date.now();
                     for (const t of topics) {
-                        if (t === "requests" || t === "state" || t === "poll" || t === "comments") {
-                            listeners.forEach((l) => l(t, v));
-                        }
+                        if (LIVE_TOPICS.includes(t)) listeners.forEach((l) => l(t, v));
                     }
                 })
                 .subscribe((status) => setConnected(status === "SUBSCRIBED"));
