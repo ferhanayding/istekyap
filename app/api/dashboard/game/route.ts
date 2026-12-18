@@ -12,7 +12,7 @@ import {
 } from "@/lib/game";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
-import { MATCH_SIZES, type GameKind } from "@/lib/game-types";
+import { GAME_KINDS, MATCH_SIZES } from "@/lib/game-types";
 import { INSTA_CATEGORIES } from "@/lib/game-insta";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -49,8 +49,6 @@ export async function GET() {
     }
 }
 
-const KINDS: GameKind[] = ["race", "wheel", "quiz", "closest", "ten"];
-
 // Oyunu aç / kapat, challenge başlat / iptal
 export async function POST(req: NextRequest) {
     if (!(await requireUser())) {
@@ -67,7 +65,7 @@ export async function POST(req: NextRequest) {
                 await closeSession();
                 break;
             case "start":
-                if (!KINDS.includes(body.kind)) {
+                if (!GAME_KINDS.includes(body.kind)) {
                     return NextResponse.json({ error: "Geçersiz oyun." }, { status: 400 });
                 }
                 await startRound(

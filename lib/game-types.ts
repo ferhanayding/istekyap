@@ -41,7 +41,9 @@ export const TUG_COLORS = { red: "#f27a64", blue: "#6aa8ff" } as const;
 export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
-export type GameKind = "race" | "wheel" | "quiz" | "closest" | "ten" | "tug";
+/** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "tug"] as const;
+export type GameKind = (typeof GAME_KINDS)[number];
 export type TugTeam = "red" | "blue";
 
 export type GamePlayer = { id: string; name: string; color: string };
