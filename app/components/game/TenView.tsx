@@ -11,7 +11,7 @@ import {
     type MyPlayer,
 } from "@/lib/game-types";
 import { useToast } from "../Toast";
-import { PlayerName, RoundShell, useServerNow } from "./shared";
+import { PlayerRow, RoundShell, useServerNow } from "./shared";
 
 const pressKey = (round: string) => `istekyap:dur:${round}`;
 const secs = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} sn`;
@@ -99,25 +99,23 @@ export default function TenView({
         }
     }
 
-    const row = (x: GuessResult, medal: string) => {
-        const pl = byId.get(x.id);
-        return (
-            <li key={x.id} className="flex items-center gap-2 text-sm">
-                <span className="w-5 shrink-0">{medal}</span>
-                <span className="min-w-0 flex-1">{pl ? <PlayerName player={pl} me={me?.id === x.id} /> : "?"}</span>
-                <span className="shrink-0 text-right text-xs tabular-nums">
-                    <span className="font-extrabold text-ink">{secs(x.guess)}</span>
-                    <span className="block text-muted">{t("fark {diff}", { diff: secs(x.diff) })}</span>
-                </span>
-            </li>
-        );
-    };
+    const row = (x: GuessResult, medal: string) => (
+        <PlayerRow
+            key={x.id}
+            lead={medal}
+            player={byId.get(x.id)}
+            mine={me?.id === x.id}
+            value={secs(x.guess)}
+            note={t("fark {diff}", { diff: secs(x.diff) })}
+        />
+    );
 
     return (
         <RoundShell
             title={t("Tam 10 saniye")}
             winner={finished ? round.winner : undefined}
             meWon={finished && !!me && round.winner?.id === me.id}
+            flash={finished && me && round.winner?.id === me.id ? "kazandın" : null}
             onClose={onClose}
         >
             <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -210,16 +208,16 @@ export default function TenView({
                 )}
 
                 {finished && game?.top && game.top.length > 0 && (
-                    <ol className="mt-4 shrink-0 space-y-2 rounded-2xl bg-surface p-3">
-                        <li className="text-xs font-bold uppercase tracking-widest text-faint">
+                    <ol className="mt-4 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
+                        <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">
                             {t("10 saniyeye en yakınlar")}
                         </li>
                         {game.top.map((x, i) => row(x, ["🥇", "🥈", "🥉"][i]))}
                     </ol>
                 )}
                 {finished && game?.worst && (
-                    <ol className="mt-2 shrink-0 space-y-2 rounded-2xl bg-surface p-3">
-                        <li className="text-xs font-bold uppercase tracking-widest text-faint">{t("En uçuk zaman")}</li>
+                    <ol className="mt-2 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
+                        <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">{t("En uçuk zaman")}</li>
                         {row(game.worst, "😂")}
                     </ol>
                 )}

@@ -59,6 +59,19 @@ html {
     transform: none;
   }
 }
+/* Oyunda doğru bilince / kazanınca ekran bir an yeşil olur, sonra normale döner */
+@keyframes correct-flash {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  50% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 @keyframes mini-in {
   from {
     opacity: 0;

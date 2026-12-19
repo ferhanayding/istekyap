@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
-import { RoundShell, useServerNow, useSwipe } from "./shared";
+import { ME_COLOR, RoundShell, useServerNow, useSwipe } from "./shared";
 
 const SEND_MS = 800;
 const MAX_LANES = 6;
@@ -109,6 +109,7 @@ export default function RaceView({
             }
             winner={finished ? round.winner : undefined}
             meWon={finished && !!me && round.winner?.id === me.id}
+            flash={iFinished || (finished && me && round.winner?.id === me.id) ? "bitirdi" : null}
             onClose={onClose}
         >
             {!finished && firstHome && (
@@ -137,11 +138,15 @@ export default function RaceView({
                                 <span
                                     aria-hidden
                                     className={`absolute inset-y-0 left-0 transition-[width] ${speed}`}
-                                    style={{ width: `${pct}%`, background: `${player.color}33` }}
+                                    style={{
+                                        width: `${pct}%`,
+                                        background: mine ? ME_COLOR : player.color,
+                                        opacity: mine ? 0.45 : 0.2,
+                                    }}
                                 />
                                 <span
                                     className="absolute left-2.5 top-1.5 max-w-[60%] truncate text-xs font-extrabold"
-                                    style={{ color: player.color }}
+                                    style={{ color: mine ? "var(--color-ink)" : player.color }}
                                 >
                                     {player.name}
                                     {mine && ` · ${t("Sen")}`}

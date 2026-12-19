@@ -11,13 +11,13 @@ import {
     type MyPlayer,
     type TugTeam,
 } from "@/lib/game-types";
-import { PlayerName, RoundShell, useServerNow, useSwipe } from "./shared";
+import { PlayerRow, RoundShell, useServerNow, useSwipe } from "./shared";
 
 const SEND_MS = 800;
 
 // Halat çekme: herkes Kırmızı ya da Mavi takımda. İpi kendi tarafına kaydırarak çekersin
 // (kırmızı sola, mavi sağa). Takım skoru kişi başı ortalama; kazanan takımın en çok çekeni
-// shot'ı alır. Çekişler telefonda sayılır, sunucuya saniyede bir toplu gider.
+// oyunu kazanır. Çekişler telefonda sayılır, sunucuya saniyede bir toplu gider.
 export default function TugView({
     round,
     players,
@@ -123,6 +123,7 @@ export default function TugView({
             }
             winner={finished ? round.winner : undefined}
             meWon={finished && !!me && round.winner?.id === me.id}
+            flash={team && team === winnerTeam ? "takım" : null}
             onClose={onClose}
         >
             {/* Takımım */}
@@ -232,24 +233,22 @@ export default function TugView({
             )}
 
             {finished && topPullers.length > 0 && (
-                <ol className="mt-4 shrink-0 space-y-1.5 rounded-2xl bg-surface p-3">
-                    {topPullers.map((x, i) => {
-                        const pl = byId.get(x.id);
-                        const side: TugTeam = tug.red.includes(x.id) ? "red" : "blue";
-                        return (
-                            <li key={x.id} className="flex items-center gap-2 text-sm">
-                                <span className="w-5 shrink-0">{["🥇", "🥈", "🥉"][i]}</span>
-                                <span className="size-2.5 shrink-0 rounded-full" style={{ background: TUG_COLORS[side] }} aria-hidden />
-                                <span className="min-w-0 flex-1">{pl ? <PlayerName player={pl} me={me?.id === x.id} /> : "?"}</span>
-                                <span className="shrink-0 text-xs font-bold tabular-nums text-muted">{t("{n} çekiş", { n: x.n })}</span>
-                            </li>
-                        );
-                    })}
+                <ol className="mt-4 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
+                    {topPullers.map((x, i) => (
+                        <PlayerRow
+                            key={x.id}
+                            lead={["🥇", "🥈", "🥉"][i]}
+                            player={byId.get(x.id)}
+                            mine={me?.id === x.id}
+                            dot={TUG_COLORS[tug.red.includes(x.id) ? "red" : "blue"]}
+                            value={t("{n} çekiş", { n: x.n })}
+                        />
+                    ))}
                 </ol>
             )}
             {finished && (
                 <p className="mt-3 shrink-0 text-center text-xs text-muted">
-                    {t("Kazanan takımın en çok çekeni shot'ı alır.")}
+                    {t("Kazanan takımın en çok çekeni birinci olur.")}
                     {team && ` ${t("Sen: {n} çekiş", { n: tug.pulls[me!.id] ?? credited })}`}
                 </p>
             )}

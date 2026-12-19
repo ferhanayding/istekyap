@@ -277,9 +277,9 @@ export const DICT = {
 
     // Oyunlar: "Kim Sarhoş Olmak İster?" (oyun adı ve sorular çevrilmez)
     "{n} kişi oyunda": { en: ["{n} player", "{n} players"], az: "{n} nəfər oyunda" },
-    "Oyun başlıyor! Katıl, kazanana shot bizden 🥃": {
-        en: "The game is starting! Join, the winner gets a shot on us 🥃",
-        az: "Oyun başlayır! Qoşul, qalibə şot bizdən 🥃",
+    "Oyun başlıyor! Hemen katıl 🎉": {
+        en: "The game is starting! Join in 🎉",
+        az: "Oyun başlayır! Tez qoşul 🎉",
     },
     "{game} sürüyor!": { en: "{game} is on!", az: "{game} davam edir!" },
     "Son kazanan:": { en: "Last winner:", az: "Son qalib:" },
@@ -308,10 +308,7 @@ export const DICT = {
     Sen: { en: "You", az: "Sən" },
     "Kalan {s} sn": { en: "{s}s left", az: "{s} san qalıb" },
     "Bu sefer kazanan çıkmadı.": { en: "No winner this time.", az: "Bu dəfə qalib çıxmadı." },
-    "Sen kazandın! Shot'ını bardan al 🥃": {
-        en: "You won! Grab your shot at the bar 🥃",
-        az: "Sən qalib gəldin! Şotunu bardan götür 🥃",
-    },
+    "Sen kazandın! 🎉": { en: "You won! 🎉", az: "Sən qalib gəldin! 🎉" },
     "İzliyorsun. Bir sonraki oyuna katılabilirsin.": {
         en: "You're watching. You can join the next game.",
         az: "İzləyirsən. Növbəti oyuna qoşula bilərsən.",
@@ -424,9 +421,9 @@ export const DICT = {
     "Süre bitti": { en: "Time's up", az: "Vaxt bitdi" },
     "{team} takım kazandı! 🎉": { en: "{team} team wins! 🎉", az: "{team} komanda qalib gəldi! 🎉" },
     "Takımın kazandı!": { en: "Your team won!", az: "Komandan qalib gəldi!" },
-    "Kazanan takımın en çok çekeni shot'ı alır.": {
-        en: "The top puller on the winning team gets the shot.",
-        az: "Qalib komandanın ən çox çəkəni şotu alır.",
+    "Kazanan takımın en çok çekeni birinci olur.": {
+        en: "The top puller on the winning team takes first place.",
+        az: "Qalib komandanın ən çox çəkəni birinci olur.",
     },
     "Sen: {n} çekiş": { en: ["You: {n} pull", "You: {n} pulls"], az: "Sən: {n} çəkiş" },
     // Oyun: sunucudan gelen mesajlar

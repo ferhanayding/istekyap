@@ -50,10 +50,10 @@ import {
 // Ziyaretçiye ya da dashboard'a gösterilen hata (ziyaretçi metinleri lib/i18n-dict.ts'te çevrilir)
 export class GameError extends Error {}
 
-// Koyu zeminde ayrışan renkler
+// Koyu zeminde ayrışan renkler. Yeşil yok: ekranda yeşil, telefonun sahibi demek (game/shared.tsx)
 const COLORS = [
-    "#f27a64", "#6edba6", "#f5c542", "#6aa8ff", "#c38cff", "#ff8fc7", "#4dd4d4", "#ffa94d",
-    "#a3e05c", "#e6e6e6",
+    "#f27a64", "#f5c542", "#6aa8ff", "#c38cff", "#ff8fc7", "#ffa94d", "#7fd3ff", "#ff5d73",
+    "#c9a27a", "#e6e6e6",
 ];
 
 type SessionRow = { id: string; status: string; created_at: string };
@@ -309,7 +309,7 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
     }
     if (round.kind === "ten") return rankGuesses(d.value ?? 0, ms(round.starts_at), entries)[0]?.id ?? null;
     if (round.kind === "tug") {
-        // Kazanan takımın en çok çekeni shot'ı alır (takım skoru kişi başı ortalama)
+        // Kazanan takımın en çok çekeni kazanır (takım skoru kişi başı ortalama)
         const tug = toTug(d, entries);
         const { leader } = tugScore(tug);
         if (!leader) return null;

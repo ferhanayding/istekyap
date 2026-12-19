@@ -2,7 +2,7 @@
 
 import { useT } from "@/lib/i18n";
 import { WHEEL_SPIN_MS, type GamePlayer, type GameRound, type MyPlayer } from "@/lib/game-types";
-import { RoundShell, useServerNow } from "./shared";
+import { ME_COLOR, RoundShell, useServerNow } from "./shared";
 
 // Şans çarkı: kazanan sunucuda baştan çekilir; herkesin telefonunda çark aynı anda döner ve
 // aynı isimde durur (dönüş başlangıç anından hesaplanır, sonradan açan da aynı yeri görür).
@@ -23,7 +23,10 @@ export default function WheelView({
     const now = useServerNow(offset, 33);
     const byId = new Map(players.map((p) => [p.id, p]));
     const order = (round.wheel?.order ?? []).map(
-        (id) => byId.get(id) ?? { id, name: "?", color: "#948d82" }
+        (id) => {
+            const pl = byId.get(id) ?? { id, name: "?", color: "#948d82" };
+            return id === me?.id ? { ...pl, color: ME_COLOR } : pl;
+        }
     );
     const n = Math.max(1, order.length);
     const seg = 360 / n;
@@ -49,6 +52,7 @@ export default function WheelView({
             title={t("Şans çarkı")}
             winner={finished ? round.winner : undefined}
             meWon={finished && !!me && round.winner?.id === me.id}
+            flash={finished && me && round.winner?.id === me.id ? "kazandın" : null}
             onClose={onClose}
         >
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center">

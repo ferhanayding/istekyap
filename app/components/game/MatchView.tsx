@@ -17,7 +17,7 @@ import {
     type MyPlayer,
 } from "@/lib/game-types";
 import { useToast } from "../Toast";
-import { PlayerName, RoundShell, Standings, useServerNow } from "./shared";
+import { PlayerRow, RoundShell, Standings, useServerNow } from "./shared";
 
 const LETTERS = ["A", "B", "C", "D"];
 const answerKey = (round: string, step: number) => `istekyap:mac:${round}:${step}`;
@@ -146,27 +146,20 @@ export default function MatchView({
             ? (GUESS_POINTS[myTop] ?? 0)
             : 0;
 
-    const topRow = (x: GuessResult, i: number) => {
-        const pl = byId.get(x.id);
-        return (
-            <li key={x.id} className="flex items-center gap-2 text-sm">
-                <span className="w-5 shrink-0">{["🥇", "🥈", "🥉"][i]}</span>
-                <span className="min-w-0 flex-1">{pl ? <PlayerName player={pl} me={me?.id === x.id} /> : "?"}</span>
-                <span className="shrink-0 text-right text-xs tabular-nums">
-                    {kind === "quiz" ? (
-                        <span className="text-muted">{(x.ms / 1000).toFixed(2).replace(".", ",")} sn</span>
-                    ) : (
-                        <>
-                            <span className="font-extrabold text-ink">{show(x.guess)}</span>
-                            <span className="block text-muted">
-                                +{GUESS_POINTS[i] ?? 0} · {t("fark {diff}", { diff: formatGuess(x.diff) })}
-                            </span>
-                        </>
-                    )}
-                </span>
-            </li>
-        );
-    };
+    const topRow = (x: GuessResult, i: number) => (
+        <PlayerRow
+            key={x.id}
+            lead={["🥇", "🥈", "🥉"][i]}
+            player={byId.get(x.id)}
+            mine={me?.id === x.id}
+            value={kind === "closest" ? show(x.guess) : undefined}
+            note={
+                kind === "closest"
+                    ? `+${GUESS_POINTS[i] ?? 0} · ${t("fark {diff}", { diff: formatGuess(x.diff) })}`
+                    : `${(x.ms / 1000).toFixed(2).replace(".", ",")} sn`
+            }
+        />
+    );
 
     const title = kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
     const nextIn = Math.max(0, Math.ceil((stepOpens(startsAt, index + 1, match.answerMs) - now) / 1000));
@@ -183,6 +176,7 @@ export default function MatchView({
             }
             winner={finished ? round.winner : undefined}
             meWon={finished && !!me && round.winner?.id === me.id}
+            flash={myPoints || (finished && me && round.winner?.id === me.id) ? `soru-${index}` : null}
             onClose={onClose}
         >
             <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
@@ -318,16 +312,26 @@ export default function MatchView({
                             </div>
                         )}
 
-                        {/* Durum */}
-                        <p className="mt-3 text-center text-xs text-muted" role="status">
-                            {revealed
-                                ? !answered
+                        {/* Sonuç: bildi mi, kaç puan aldı */}
+                        {revealed && me && (
+                            <p
+                                className={`mt-4 text-center text-xl font-extrabold ${myPoints ? "text-accent" : "text-muted"}`}
+                                role="status"
+                            >
+                                {!answered
                                     ? t("Cevap vermedin.")
                                     : myPoints
-                                      ? t("+{n} puan!", { n: myPoints })
+                                      ? `${kind === "quiz" ? `${t("Doğru bildin!")} ` : ""}${t("+{n} puan!", { n: myPoints })}`
                                       : kind === "quiz"
                                         ? t("Bilemedin.")
-                                        : t("Puan alamadın.")
+                                        : t("Puan alamadın.")}
+                            </p>
+                        )}
+
+                        {/* Durum */}
+                        <p className={`${revealed ? "mt-1" : "mt-3"} text-center text-xs text-muted`} role="status">
+                            {revealed
+                                ? ""
                                 : !me
                                   ? t("Cevaplamak için oyuna katıl.")
                                   : answered
@@ -337,7 +341,7 @@ export default function MatchView({
                                           ? t("Doğru cevap 1 puan, hızlı olan averajda öne geçer!")
                                           : t("En yakın 3 tahmin puan alır!")
                                       : ""}
-                            {" · "}
+                            {revealed ? "" : " · "}
                             {t("{n} kişi cevapladı", { n: step.answered })}
                         </p>
                         {!finished && phase === "reveal" && index < match.total - 1 && (
@@ -347,8 +351,8 @@ export default function MatchView({
                         )}
 
                         {revealed && step.top && step.top.length > 0 && (
-                            <ol className="mt-3 space-y-1.5 rounded-2xl bg-surface p-3">
-                                <li className="text-xs font-bold uppercase tracking-widest text-faint">
+                            <ol className="mt-3 space-y-0.5 rounded-2xl bg-surface p-2.5">
+                                <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">
                                     {kind === "quiz" ? t("En hızlı doğrular") : t("En yakın tahminler")}
                                 </li>
                                 {step.top.map(topRow)}

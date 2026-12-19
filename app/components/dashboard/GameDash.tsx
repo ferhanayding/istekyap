@@ -1,14 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
 import {
+    COUNTDOWN_MS,
     GAME_TITLE,
+    GUESS_ANSWER_MS,
     MATCH_SIZES,
+    QUIZ_ANSWER_MS,
     TUG_COLORS,
     formatGuess,
     matchPhase,
+    newerState,
+    stepCloses,
     tugScore,
     type GameKind,
     type GamePlayer,
@@ -29,13 +34,70 @@ const KIND_LABEL: Record<GameKind, string> = {
     tug: "💪 Halat çekme",
 };
 
-// Soru kaynağı: genel kültür ya da Instagram takipçi soruları (kategori)
-type QuizSource = "genel" | InstaCategory;
+// Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
+// düğmesi var: ne açılacağı baştan belli olsun.
+type GameId = GameKind | "insta";
+type GameCard = { id: GameId; emoji: string; name: string; about: string };
+
+const MOVE_GAMES: GameCard[] = [
+    {
+        id: "race",
+        emoji: "🏇",
+        name: "At yarışı",
+        about: "Herkes ekranı sağa kaydırıp atını koşturur, ilk bitiren kazanır. En fazla 25 saniye.",
+    },
+    {
+        id: "tug",
+        emoji: "💪",
+        name: "Halat çekme",
+        about: "Herkes rastgele kırmızı ya da mavi takıma düşer, ipi kendi tarafına kaydırır. 15 saniye.",
+    },
+    {
+        id: "ten",
+        emoji: "⏱️",
+        name: "Tam 10 saniye",
+        about: "Sayaç 3 saniye sonra gizlenir. DUR'a tam 10. saniyeye en yakın basan kazanır.",
+    },
+    {
+        id: "wheel",
+        emoji: "🎡",
+        name: "Şans çarkı",
+        about: "Katılan herkesin adı çarkta döner, kazanan şansa çıkar. 7 saniye.",
+    },
+];
+const QUESTION_GAMES: GameCard[] = [
+    {
+        id: "quiz",
+        emoji: "❓",
+        name: "Soru",
+        about: "4 şıklı karışık sorular: genel kültür ve Azerbaycan. Her doğru 1 puan.",
+    },
+    {
+        id: "insta",
+        emoji: "📸",
+        name: "Instagram",
+        about: "“En çok takipçisi kimin?” 4 ünlüden biri seçilir (futbolcular ya da ünlü kadınlar). Her doğru 1 puan.",
+    },
+    {
+        id: "closest",
+        emoji: "📏",
+        name: "Kim daha yakın",
+        about: "Cevabı sayı olan sorular, örneğin “Filler kaç ay hamile kalır?”. En yakın 3 tahmin 3, 2, 1 puan alır.",
+    },
+];
 const INSTA_LABEL: Record<InstaCategory, string> = {
-    erkek: "📸 Instagram · Futbolcular",
-    kadin: "📸 Instagram · Ünlü kadınlar",
-    karisik: "📸 Instagram · Karışık",
+    erkek: "Futbolcular",
+    kadin: "Kadınlar",
+    karisik: "Karışık",
 };
+
+// Maçın yaklaşık süresi: "1 dk 14 sn"
+function matchTime(count: number, answerMs: number): string {
+    const total = Math.round((COUNTDOWN_MS + stepCloses(0, count - 1, answerMs)) / 1000);
+    const min = Math.floor(total / 60);
+    const sec = total % 60;
+    return [min ? `${min} dk` : "", sec ? `${sec} sn` : ""].filter(Boolean).join(" ");
+}
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
 
@@ -47,9 +109,10 @@ export default function GameDash() {
     const [offset, setOffset] = useState(0);
     const [now, setNow] = useState(0);
     const [busy, setBusy] = useState(false);
-    // Soru ve kim daha yakın: kaç soru, soru kaynağı
+    // Başlatılacak oyun; sorulu oyunlarda kaç soru, Instagram'da kimler
+    const [picked, setPicked] = useState<GameId>("race");
     const [count, setCount] = useState<number>(5);
-    const [source, setSource] = useState<QuizSource>("genel");
+    const [insta, setInsta] = useState<InstaCategory>("karisik");
     const toast = useToast();
 
     const load = useCallback(async () => {
@@ -62,7 +125,7 @@ export default function GameDash() {
             }
             setProblem(null);
             setOffset(data.now - Date.now());
-            setState(data);
+            setState((s) => newerState(s, data));
         } catch {
             // Sessiz geç
         }
@@ -138,7 +201,54 @@ export default function GameDash() {
             : 0;
     const step = match?.steps[stepIndex];
     const tug = round?.tug ? tugScore(round.tug) : null;
-    const none = busy || players.length === 0;
+
+    const game = [...MOVE_GAMES, ...QUESTION_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
+    const hasQuestions = QUESTION_GAMES.some((g) => g.id === picked);
+    const needPlayers = picked === "tug" ? 2 : 1;
+    const ready = players.length >= needPlayers;
+    const left = picked === "quiz" ? state?.left.quiz : picked === "closest" ? state?.left.closest : undefined;
+
+    function startPicked() {
+        void act({
+            action: "start",
+            kind: picked === "insta" ? "quiz" : picked,
+            ...(hasQuestions ? { count } : {}),
+            ...(picked === "insta" ? { insta } : {}),
+        });
+    }
+
+    const gameTile = (g: GameCard) => (
+        <button
+            key={g.id}
+            type="button"
+            role="radio"
+            aria-checked={picked === g.id}
+            onClick={() => setPicked(g.id)}
+            className={`flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-xs font-extrabold leading-tight transition active:scale-[0.97] ${
+                picked === g.id ? "bg-accent text-on-accent" : "bg-raised text-ink hover:bg-line"
+            }`}
+        >
+            <span aria-hidden className="text-2xl leading-none">
+                {g.emoji}
+            </span>
+            {g.name}
+        </button>
+    );
+    // Yan yana seçenekler (soru sayısı, Instagram kategorisi)
+    const choice = (key: string, label: string, on: boolean, pick: () => void) => (
+        <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={pick}
+            className={`h-10 flex-1 rounded-full px-2 text-xs font-extrabold transition active:scale-[0.98] ${
+                on ? "bg-ink text-page" : "bg-page text-ink hover:bg-line"
+            }`}
+        >
+            {label}
+        </button>
+    );
 
     return (
         <div className="rounded-lg bg-surface p-4">
@@ -186,7 +296,7 @@ export default function GameDash() {
                     {round && (
                         <div className="mt-3 rounded-lg bg-raised p-3">
                             <p className="flex items-center gap-2 text-sm font-extrabold">
-                                {KIND_LABEL[round.kind]}
+                                {step?.notes ? "📸 Instagram" : KIND_LABEL[round.kind]}
                                 {match && (
                                     <span className="text-xs font-bold text-muted">
                                         · Soru {stepIndex + 1}/{match.total}
@@ -270,7 +380,7 @@ export default function GameDash() {
 
                             {round.winner && (
                                 <p className="mt-3 rounded-lg bg-accent/15 p-3 text-center text-lg">
-                                    🥃 Kazanan: {name(round.winner)}
+                                    🏆 Kazanan: {name(round.winner)}
                                 </p>
                             )}
                             {round.status === "finished" && !round.winner && (
@@ -288,113 +398,84 @@ export default function GameDash() {
                                     İptal
                                 </button>
                             )}
-                        </div>
-                    )}
-
-                    {/* Oyun başlat */}
-                    {!running && (
-                        <>
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                                {(["race", "wheel", "ten", "tug"] as const).map((k) => (
-                                    <button
-                                        key={k}
-                                        type="button"
-                                        disabled={none || (k === "tug" && players.length < 2)}
-                                        onClick={() => void act({ action: "start", kind: k })}
-                                        className={`${btn} bg-accent text-on-accent`}
-                                    >
-                                        {KIND_LABEL[k]}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Soru maçları: kaç soru, hangi sorular */}
-                            <div className="mt-3 rounded-lg bg-raised p-3">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-muted">Soru sayısı</span>
-                                    <div className="ml-auto flex gap-1" role="radiogroup" aria-label="Soru sayısı">
-                                        {MATCH_SIZES.map((n) => (
-                                            <button
-                                                key={n}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={count === n}
-                                                onClick={() => setCount(n)}
-                                                className={`h-8 min-w-10 rounded-full px-3 text-xs font-extrabold ${
-                                                    count === n ? "bg-accent text-on-accent" : "bg-page text-ink"
-                                                }`}
-                                            >
-                                                {n}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                                <p className="mt-1 text-[11px] text-muted">
-                                    En çok puan alan kazanır; eşitlikte averaj (cevaplarda kalan saniyelerin toplamı).
-                                </p>
-
-                                <div className="mt-2 flex gap-2">
-                                    <label htmlFor="oyun-kaynak" className="sr-only">
-                                        Soru türü
-                                    </label>
-                                    <select
-                                        id="oyun-kaynak"
-                                        value={source}
-                                        onChange={(e) => setSource(e.target.value as QuizSource)}
-                                        className="h-11 min-w-0 flex-1 rounded-full bg-page px-3 text-xs font-bold text-ink focus:outline-none"
-                                    >
-                                        <option value="genel" className="bg-surface">
-                                            Genel kültür ({state?.left.quiz ?? 0} sorulmadı)
-                                        </option>
-                                        {(Object.keys(INSTA_LABEL) as InstaCategory[]).map((c) => (
-                                            <option key={c} value={c} className="bg-surface">
-                                                {INSTA_LABEL[c]}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <button
-                                        type="button"
-                                        disabled={none}
-                                        onClick={() =>
-                                            void act({
-                                                action: "start",
-                                                kind: "quiz",
-                                                count,
-                                                ...(source === "genel" ? {} : { insta: source }),
-                                            })
-                                        }
-                                        className={`${btn} shrink-0 bg-accent text-on-accent`}
-                                    >
-                                        {KIND_LABEL.quiz}
-                                    </button>
-                                </div>
-                                {source !== "genel" && (
-                                    <p className="mt-1 text-[11px] text-muted">
-                                        &quot;En çok takipçisi kimin?&quot; Takipçi sayıları {INSTA_AS_OF} verisi.
-                                    </p>
-                                )}
-
-                                <button
-                                    type="button"
-                                    disabled={none}
-                                    onClick={() => void act({ action: "start", kind: "closest", count })}
-                                    className={`${btn} mt-2 w-full bg-accent text-on-accent`}
-                                >
-                                    {KIND_LABEL.closest} ({state?.left.closest ?? 0} sorulmadı)
-                                </button>
-                            </div>
-
-                            {round?.status === "finished" && (
+                            {round.status === "finished" && (
                                 <button
                                     type="button"
                                     disabled={busy}
                                     onClick={() => void act({ action: "cancel" })}
-                                    className={`${btn} mt-2 w-full bg-raised text-ink`}
+                                    className={`${btn} mt-3 w-full bg-page text-ink`}
                                 >
                                     Sonucu ekranlardan kaldır
                                 </button>
                             )}
-                        </>
+                        </div>
+                    )}
+
+                    {/* Oyun başlat: önce oyun, sonra ayarı, en altta tek başlat düğmesi */}
+                    {!running && (
+                        <div className="mt-4">
+                            <p className="text-sm font-extrabold text-ink">Hangi oyunu başlatalım?</p>
+                            <div role="radiogroup" aria-label="Oyun seç">
+                                <p className="mt-2 text-[11px] font-bold text-muted">Hareketli oyunlar</p>
+                                <div className="mt-1 grid grid-cols-4 gap-1.5">{MOVE_GAMES.map(gameTile)}</div>
+                                <p className="mt-3 text-[11px] font-bold text-muted">Sorulu oyunlar</p>
+                                <div className="mt-1 grid grid-cols-3 gap-1.5">{QUESTION_GAMES.map(gameTile)}</div>
+                            </div>
+
+                            <div className="mt-3 rounded-xl bg-raised p-3">
+                                <p className="text-sm font-extrabold text-ink">
+                                    {game.emoji} {game.name}
+                                </p>
+                                <p className="mt-0.5 text-xs leading-relaxed text-muted">{game.about}</p>
+
+                                {picked === "insta" && (
+                                    <>
+                                        <p className="mt-3 text-xs font-bold text-ink">Kimler sorulsun?</p>
+                                        <div className="mt-1.5 flex gap-1.5" role="radiogroup" aria-label="Kimler sorulsun">
+                                            {(Object.keys(INSTA_LABEL) as InstaCategory[]).map((c) =>
+                                                choice(c, INSTA_LABEL[c], insta === c, () => setInsta(c))
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+
+                                {hasQuestions && (
+                                    <>
+                                        <p className="mt-3 text-xs font-bold text-ink">Kaç soru?</p>
+                                        <div className="mt-1.5 flex gap-1.5" role="radiogroup" aria-label="Kaç soru">
+                                            {MATCH_SIZES.map((n) =>
+                                                choice(String(n), `${n} soru`, count === n, () => setCount(n))
+                                            )}
+                                        </div>
+                                        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                                            Soru başına {(picked === "closest" ? GUESS_ANSWER_MS : QUIZ_ANSWER_MS) / 1000} saniye,
+                                            toplam {matchTime(count, picked === "closest" ? GUESS_ANSWER_MS : QUIZ_ANSWER_MS)}.
+                                            {" Puanlar eşitse daha hızlı cevaplayan kazanır."}
+                                            {left !== undefined && ` Bu gece sorulmamış ${left} soru var.`}
+                                            {picked === "insta" && ` Takipçi sayıları ${INSTA_AS_OF} verisi.`}
+                                        </p>
+                                    </>
+                                )}
+
+                                <button
+                                    type="button"
+                                    disabled={busy || !ready}
+                                    onClick={startPicked}
+                                    className={`${btn} mt-3 h-12 w-full bg-accent text-base text-on-accent`}
+                                >
+                                    <Play size={18} fill="currentColor" aria-hidden />
+                                    Başlat: {game.name}
+                                    {hasQuestions ? ` · ${count} soru` : ""}
+                                </button>
+                                {!ready && (
+                                    <p className="mt-2 text-center text-xs font-bold text-ink">
+                                        {picked === "tug"
+                                            ? `Halat çekme için en az 2 kişi katılmalı (şu an ${players.length}).`
+                                            : "Başlatmak için en az 1 kişi katılmalı."}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
                     )}
 
                     <button

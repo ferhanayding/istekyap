@@ -19,7 +19,7 @@ export const RACE_AFTER_FIRST_MS = 3_000;
 /** Saniyede en fazla sayılan kaydırma: otomatik araçla hile olmasın */
 export const RACE_MAX_TPS = 8;
 /** Soru maçı: soru başına cevap süresi */
-export const QUIZ_ANSWER_MS = 15_000;
+export const QUIZ_ANSWER_MS = 10_000;
 /** Kim daha yakın maçı: soru başına sayı yazma süresi */
 export const GUESS_ANSWER_MS = 20_000;
 /** Maçta iki soru arası: doğru cevap ve sıralama görünür */
@@ -138,6 +138,16 @@ export type GameState = {
     session: { id: string; players: GamePlayer[] } | null;
     round: GameRound | null;
 };
+
+/**
+ * Yavaş internette ya da önbellekten geç gelen eski cevap yenisinin üstüne yazmasın (açık oyun
+ * ekrandan kapanırdı): sunucu saati daha eski olan cevap atlanır. Fark 1 dakikadan büyükse saat
+ * düzeltilmiş demektir, yeni cevap alınır.
+ */
+export function newerState<T extends { now: number }>(current: T | null, next: T): T {
+    const behind = current ? current.now - next.now : 0;
+    return current && behind > 0 && behind < 60_000 ? current : next;
+}
 
 /** Bu telefonun oyuncusu (tarayıcıda saklanır) */
 export type MyPlayer = { session: string; id: string; name: string; color: string };

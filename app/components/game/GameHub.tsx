@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLive } from "@/lib/live-client";
 import { useT } from "@/lib/i18n";
-import { GAME_TITLE, STEP_REVEAL_MS, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
+import { GAME_TITLE, STEP_REVEAL_MS, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
 import WheelView from "./WheelView";
@@ -88,7 +88,7 @@ export default function GameHub() {
             const age = Number(res.headers.get("age")) || 0;
             const offset = data.now + age * 1000 - Date.now();
             setClock((c) => (c.precise ? c : { offset, precise: false }));
-            setState(data);
+            setState((s) => newerState(s, data));
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
         }
@@ -214,7 +214,7 @@ export default function GameHub() {
 
                     <div className="mt-1 text-xs text-muted" role="status">
                         {!joined ? (
-                            <p>{t("Oyun başlıyor! Katıl, kazanana shot bizden 🥃")}</p>
+                            <p>{t("Oyun başlıyor! Hemen katıl 🎉")}</p>
                         ) : round?.status === "running" ? (
                             <p>{t("{game} sürüyor!", { game: roundTitle(round.kind) })}</p>
                         ) : round?.winner ? (
@@ -228,7 +228,7 @@ export default function GameHub() {
                         {myself && (
                             <p className="mt-0.5 flex min-w-0 items-center gap-1">
                                 <span className="shrink-0">{t("Oyundasın:")}</span>
-                                <PlayerName player={myself} />
+                                <PlayerName player={myself} me />
                             </p>
                         )}
                     </div>

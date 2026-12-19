@@ -108,7 +108,7 @@ export default function JoinSheet({
                 <p className="mt-1 text-sm text-muted">
                     {current
                         ? t("İsmini değiştir, herkes bu isimle görecek.")
-                        : t("Oyun başlıyor! Katıl, kazanana shot bizden 🥃")}
+                        : t("Oyun başlıyor! Hemen katıl 🎉")}
                 </p>
                 {!current && players > 0 && (
                     <p className="mt-1 text-xs font-bold text-accent">{t("{n} kişi oyunda", { n: players })}</p>
