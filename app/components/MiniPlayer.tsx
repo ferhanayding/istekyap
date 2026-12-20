@@ -21,7 +21,7 @@ export default function MiniPlayer({
     const artists = title && cut > 0 ? title.slice(cut + 3) : "";
 
     return (
-        <div className="mx-2 mb-1.5 shrink-0 animate-[mini-in_0.3s_ease-out] rounded-xl border border-line bg-raised motion-reduce:animate-none">
+        <div className="mx-2 mb-1.5 shrink-0 animate-[mini-in_0.3s_ease-out] rounded-xl border border-accent/40 bg-raised motion-reduce:animate-none">
             <div className="flex items-center gap-2 p-2">
                 <button
                     type="button"

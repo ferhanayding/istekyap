@@ -37,14 +37,14 @@ export const DICT = {
 
     // Alt menü
     "Ana menü": { en: "Main menu", az: "Əsas menyu" },
-    Playlist: { en: "Playlist", az: "Pleylist" },
-    "İstek Listesi": { en: "Requests", az: "İstək siyahısı" },
+    Repertuvar: { en: "Repertoire", az: "Repertuar" },
+    "İstekler": { en: "Requests", az: "İstək siyahısı" },
     Yorumlar: { en: "Comments", az: "Şərhlər" },
     "Yeni istek: {name}": { en: "New request: {name}", az: "Yeni istək: {name}" },
     "{n} yeni istek geldi": { en: "{n} new requests", az: "{n} yeni istək gəldi" },
 
     // İstek butonu ve arama
-    "İstek Parça Yap": { en: "Request a Song", az: "Mahnı istə" },
+    "Şarkı İste": { en: "Request a Song", az: "Mahnı istə" },
     "İstekler şu an kapalı": { en: "Requests are closed", az: "İstəklər hazırda bağlıdır" },
     "Sonraki istek hakkın {time} sonra": {
         en: "Next request in {time}",
@@ -148,7 +148,7 @@ export const DICT = {
     "{n} bekleyen": { en: "{n} waiting", az: "{n} gözləyən" },
     Bekliyor: { en: "Waiting", az: "Gözləyir" },
     Çalınacak: { en: "Coming up", az: "Çalınacaq" },
-    'Henüz istek yok. Yukarıdaki "İstek Parça Yap" butonuna dokun, şarkını ara ve ilk isteği sen yap.':
+    'Henüz istek yok. Yukarıdaki "Şarkı İste" butonuna dokun, şarkını ara ve ilk isteği sen yap.':
         {
             en: 'No requests yet. Tap "Request a Song" above, find your song and be the first.',
             az: 'Hələ istək yoxdur. Yuxarıdakı "Mahnı istə" düyməsinə toxun, mahnını tap və ilk istəyi sən et.',
@@ -166,6 +166,10 @@ export const DICT = {
     "{n} kişi istedi": {
         en: ["{n} person asked", "{n} people asked"],
         az: "{n} nəfər istədi",
+    },
+    "{likes} beğeni, {dislikes} beğenmeme": {
+        en: "{likes} likes, {dislikes} dislikes",
+        az: "{likes} bəyənmə, {dislikes} bəyənməmə",
     },
     "Senin isteğin": { en: "Your request", az: "Sənin istəyin" },
     "az önce": { en: "just now", az: "indicə" },
@@ -190,7 +194,7 @@ export const DICT = {
     "Sıralamayı değiştir": { en: "Change sorting", az: "Sıralamanı dəyiş" },
     "En çok istenen": { en: "Most requested", az: "Ən çox istənilən" },
     "En yeni": { en: "Newest", az: "Ən yeni" },
-    '"{q}" daha önce istenmemiş. Yukarıdaki "İstek Parça Yap" butonundan arayabilirsin.': {
+    '"{q}" daha önce istenmemiş. Yukarıdaki "Şarkı İste" butonundan arayabilirsin.': {
         en: '"{q}" hasn\'t been requested before. You can find it with "Request a Song" above.',
         az: '"{q}" əvvəllər istənilməyib. Yuxarıdakı "Mahnı istə" düyməsi ilə axtara bilərsən.',
     },
@@ -199,12 +203,12 @@ export const DICT = {
     Listede: { en: "On the list", az: "Siyahıda" },
 
     // Playlist
-    "Playlistte ara · {n} şarkı": {
+    "Repertuvarda ara · {n} şarkı": {
         en: ["Search playlist · {n} song", "Search playlist · {n} songs"],
         az: "Pleylistdə axtar · {n} mahnı",
     },
-    "Playlistte şarkı ara": { en: "Search songs in the playlist", az: "Pleylistdə mahnı axtar" },
-    '"{q}" playlistte yok. "İstek Parça Yap" butonundan isteyebilirsin.': {
+    "Repertuvarda şarkı ara": { en: "Search songs in the playlist", az: "Pleylistdə mahnı axtar" },
+    '"{q}" repertuvarda yok. "Şarkı İste" butonundan isteyebilirsin.': {
         en: '"{q}" isn\'t in the playlist. You can request it with "Request a Song".',
         az: '"{q}" pleylistdə yoxdur. "Mahnı istə" düyməsi ilə istəyə bilərsən.',
     },

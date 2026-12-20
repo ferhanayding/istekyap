@@ -7,8 +7,8 @@ import type { MsgKey } from "@/lib/i18n-dict";
 export type Tab = "playlist" | "requests" | "comments";
 
 const ITEMS: { key: Tab; label: MsgKey; Icon: typeof Music2 }[] = [
-    { key: "playlist", label: "Playlist", Icon: Music2 },
-    { key: "requests", label: "İstek Listesi", Icon: ListMusic },
+    { key: "playlist", label: "Repertuvar", Icon: Music2 },
+    { key: "requests", label: "İstekler", Icon: ListMusic },
     { key: "comments", label: "Yorumlar", Icon: MessageSquareText },
 ];
 

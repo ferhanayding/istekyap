@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Lock, Plus, Search, ThumbsUp, Timer, X } from "lucide-react";
+import { Check, ChevronRight, Plus, Search, ThumbsUp, Timer, X } from "lucide-react";
 import type { Track } from "@/lib/spotify";
 import { BLOCKED_MESSAGE, isBlocked } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
@@ -24,6 +24,20 @@ type Row = Pick<Track, "id" | "name" | "artists" | "cover"> & {
 const SUGGESTION_COUNT = 8;
 
 export default function RequestButton() {
+    const { loaded, requestsOpen } = useSystem();
+    // Durum gelmeden butonu gösterme: önce açık görünüp sonra "kapalı"ya dönmesin
+    if (!loaded) {
+        return (
+            <section className="relative z-20 shrink-0 px-5" aria-busy="true">
+                <div className="h-11 animate-pulse rounded-full bg-raised" />
+            </section>
+        );
+    }
+
+    return requestsOpen ? <OpenRequestButton /> : null;
+}
+
+function OpenRequestButton() {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [result, setResult] = useState<{ q: string; items: Result[] } | null>(
@@ -36,7 +50,7 @@ export default function RequestButton() {
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [sentCount, setSentCount] = useState<number | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
-    const { loaded, requestsOpen, played, nowPlaying, requestLimit, requestWindowMin } =
+    const { played, nowPlaying, requestLimit, requestWindowMin } =
         useSystem();
     const t = useT();
     // Sınır dashboard'dan ayarlanır, not da ona göre yazılır
@@ -45,11 +59,10 @@ export default function RequestButton() {
         min: requestWindowMin,
     });
     const toast = useToast();
-    const closed = loaded && !requestsOpen;
     // İstek hakkı dolduysa buton kilitlenir ve kalan süreyi sayar
     const { waitUntil } = useMine();
     const waitLeft = useSecondsLeft(waitUntil);
-    const waiting = !closed && waitLeft > 0;
+    const waiting = waitLeft > 0;
 
     const q = query.trim();
     // Küfürlü/müstehcen kelimeler aranmaz, sunucuya da gitmez
@@ -187,41 +200,28 @@ export default function RequestButton() {
         );
     }
 
-    // Durum gelmeden butonu gösterme: önce açık görünüp sonra "kapalı"ya dönmesin
-    if (!loaded) {
-        return (
-            <section className="relative z-20 shrink-0 px-5" aria-busy="true">
-                <div className="h-10 animate-pulse rounded-full bg-raised" />
-            </section>
-        );
-    }
-
     return (
         <section className="relative z-20 shrink-0 px-5">
-            <div className="relative h-10">
+            <div className="relative h-11">
                 {/* Buton */}
                 <button
                     type="button"
                     onClick={openPanel}
                     inert={open}
-                    disabled={!loaded || !requestsOpen || waiting}
-                    className={`absolute inset-0 flex w-full items-center justify-between rounded-full px-5 text-sm font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${closed || waiting
+                    disabled={waiting}
+                    className={`absolute inset-0 flex w-full items-center justify-between rounded-full px-5 text-sm font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${waiting
                         ? "cursor-not-allowed bg-raised text-muted"
                         : "bg-accent text-on-accent disabled:opacity-70"
                         } ${open ? "scale-95 opacity-0" : "opacity-100 enabled:active:scale-[0.98]"
                         }`}
                 >
                     <span className="flex items-center gap-2">
-                        {closed ? (
-                            <Lock size={17} />
-                        ) : waiting ? (
+                        {waiting ? (
                             <Timer size={17} />
                         ) : (
                             <Plus size={18} strokeWidth={2.5} className="text-on-accent" />
                         )}
-                        {closed ? (
-                            t("İstekler şu an kapalı")
-                        ) : waiting ? (
+                        {waiting ? (
                             <span>
                                 {t.rich("Sonraki istek hakkın {time} sonra", {
                                     time: (
@@ -232,10 +232,10 @@ export default function RequestButton() {
                                 })}
                             </span>
                         ) : (
-                            t("İstek Parça Yap")
+                            t("Şarkı İste")
                         )}
                     </span>
-                    {!closed && !waiting && (
+                    {!waiting && (
                         <ChevronRight size={18} className="text-on-accent/60" />
                     )}
                 </button>

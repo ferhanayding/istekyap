@@ -76,8 +76,8 @@ export default function PlaylistPanel({
                         if (e.key === "Escape") setQuery("");
                         if (e.key === "Enter") e.currentTarget.blur(); // telefonda klavye kapansın
                     }}
-                    placeholder={tr("Playlistte ara · {n} şarkı", { n: tracks.length })}
-                    aria-label={tr("Playlistte şarkı ara")}
+                    placeholder={tr("Repertuvarda ara · {n} şarkı", { n: tracks.length })}
+                    aria-label={tr("Repertuvarda şarkı ara")}
                     enterKeyHint="search"
                     autoComplete="off"
                     maxLength={100}
@@ -125,9 +125,9 @@ export default function PlaylistPanel({
                     </div>
                 ) : (
                     <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
-                        {tr('"{q}" playlistte yok. "İstek Parça Yap" butonundan isteyebilirsin.', {
+                        {system.requestsOpen ? tr('"{q}" repertuvarda yok. "Şarkı İste" butonundan isteyebilirsin.', {
                             q: query.trim(),
-                        })}
+                        }) : tr("Şarkı bulunamadı.")}
                     </p>
                 )}
 

@@ -8,10 +8,10 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
-import { Bell } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import { useRequestFeed, type RequestItem } from "@/lib/use-request-feed";
 import { useSystem } from "@/lib/system-context";
-import { useMyRequestAlerts } from "@/lib/my-requests";
+import { useMine, useMyRequestAlerts } from "@/lib/my-requests";
 import { CLEAR_SEARCH_EVENT, scrollToTrack } from "@/lib/scroll";
 import BottomNav, { type Tab } from "./BottomNav";
 import MiniPlayer from "./MiniPlayer";
@@ -105,12 +105,19 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
         if (t === "requests") setUnread(0);
     }
 
+    function jumpToRequest(id: string) {
+        openRequests();
+        window.dispatchEvent(new Event(CLEAR_SEARCH_EVENT));
+        setTimeout(() => scrollToTrack(id), 150);
+    }
+
     // Mini oynatıcıya basınca çalan şarkının olduğu listeye geç ve ona kay
     function jumpToNowPlaying() {
         const id = system.nowPlaying;
         if (!id) return;
         const inRequests = feed.items?.some((r) => r.spotify_id === id) ?? false;
-        openTab(showPlaylist && !inRequests ? "playlist" : "requests");
+        if (!showPlaylist || inRequests) return jumpToRequest(id);
+        openTab("playlist");
         window.dispatchEvent(new Event(CLEAR_SEARCH_EVENT));
         setTimeout(() => scrollToTrack(id), 150);
     }
@@ -127,6 +134,9 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
 
     return (
         <>
+            {system.nightOpen && activeTab !== "comments" && (
+                <LatestRequest items={feed.items} onSelect={jumpToRequest} />
+            )}
             {/* Sekmeler açık kalır, böylece playlist aramanı kaybetmezsin ve liste güncellenmeye devam eder */}
             {showPlaylist && (
                 <div
@@ -163,5 +173,44 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
 
             <BottomNav tab={activeTab} tabs={tabs} unread={unread} onTab={openTab} />
         </>
+    );
+}
+function LatestRequest({
+    items,
+    onSelect,
+}: {
+    items: RequestItem[] | null;
+    onSelect: (id: string) => void;
+}) {
+    const { ids } = useMine();
+    const { nowPlaying } = useSystem();
+    const t = useT();
+    // Sunucu cihazın isteklerini en yeniden eskiye döndürür.
+    const latest = ids.values().next().value;
+    const song = latest && items?.find((item) => item.spotify_id === latest);
+    if (!song) return null;
+
+    const status = song.spotify_id === nowPlaying ? t("Çalıyor") : {
+        pending: t("Bekliyor"),
+        approved: t("Çalınacak"),
+        played: t("Çalındı"),
+        rejected: t("Repertuvarımızda yok"),
+    }[song.status];
+
+    return (
+        <button
+            type="button"
+            onClick={() => onSelect(song.spotify_id)}
+            className="mx-5 mt-2 flex shrink-0 items-center gap-2 rounded-xl bg-surface px-3 py-2 text-left hover:bg-raised"
+        >
+            <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold text-accent">{t("Senin isteğin")}</span>
+                <span className="block truncate text-sm font-semibold">
+                    {song.name} <span className="font-normal text-muted">· {song.artists}</span>
+                </span>
+            </span>
+            <span className="max-w-[44%] text-right text-xs font-bold text-muted">{status}</span>
+            <ChevronRight size={16} aria-hidden className="shrink-0 text-muted" />
+        </button>
     );
 }

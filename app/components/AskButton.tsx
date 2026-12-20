@@ -25,7 +25,7 @@ export default function AskButton({
     /** Bu geceki listede: başkasının isteğine katıl */
     join?: boolean;
 }) {
-    const { requestsOpen, nightOpen, played: playedTonight } = useSystem();
+    const { requestsOpen, played: playedTonight } = useSystem();
     const mine = useMine();
     // Bu gece çalındı: tekrar istenemez
     const played = playedTonight.has(id);
@@ -34,11 +34,9 @@ export default function AskButton({
     const [sheet, setSheet] = useState(false);
     const [sent, setSent] = useState(false);
 
+    if (!requestsOpen && !played) return null;
+
     function ask() {
-        if (!requestsOpen) {
-            toast.error(nightOpen ? t("İstekler şu an kapalı.") : t("İstekler şu an kapalı. Canlı müzik başlayınca açılacak."));
-            return;
-        }
         // Hakkı dolmuşsa kutuyu açmadan söyle
         const left = Math.ceil((mine.waitUntil - Date.now()) / 1000);
         if (mine.waiting && left > 0) {
@@ -59,7 +57,7 @@ export default function AskButton({
     }
 
     const done = sent || mine.ids.has(id);
-    const dim = played || !requestsOpen || mine.waiting;
+    const dim = played || mine.waiting;
     return (
         <>
             <button
@@ -72,7 +70,7 @@ export default function AskButton({
                         ? t("{name} şarkısını ben de istiyorum", { name })
                         : t("{name} şarkısını iste", { name })
                 }
-                className={`flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-extrabold transition enabled:active:scale-95 ${
+                className={`flex h-9 min-w-12 justify-center shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-extrabold transition enabled:active:scale-95 ${
                     done
                         ? "bg-accent/15 text-accent"
                         : dim

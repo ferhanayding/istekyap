@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 // Bütün listelerde (playlist, bu gece, eski istekler, son gece) aynı kart:
 //   [kapak]  Şarkı · Sanatçı
 //            rozet (Yeni, Çalındı…)          [👍] [👎] [İste] [Sözler]
-//            alt bilgi (eklenme tarihi, durum, kaç kez istendi)
+//            alt bilgi (durum, kaç kez istendi)
 // Dar ekranda (ya da uzun İngilizce yazılarla) sığmazsa butonlar rozetin üstüne çıkar,
 // hiçbir şey ezilmez.
 export default function SongRow({
@@ -34,7 +34,7 @@ export default function SongRow({
     eager?: boolean;
     /** Butonların solunda kısa rozetler (Yeni, Çalındı, ×3) */
     badges?: ReactNode;
-    /** En alt satır: eklenme tarihi, durum, kaç kez istendi */
+    /** En alt satır: durum, kaç kez istendi */
     meta?: ReactNode;
     actions?: ReactNode;
 }) {
@@ -54,10 +54,10 @@ export default function SongRow({
                     height={56}
                     loading={eager ? "eager" : "lazy"}
                     decoding="async"
-                    className={`size-14 shrink-0 rounded-[4px] object-cover ${dim ? "grayscale" : ""}`}
+                    className={`size-14 shrink-0 rounded-lg object-cover ${dim ? "grayscale" : ""}`}
                 />
             ) : (
-                <div className="size-14 shrink-0 rounded-[4px] bg-line" />
+                <div className="size-14 shrink-0 rounded-lg bg-line" />
             )}
 
             <div className="min-w-0 flex-1">
@@ -69,7 +69,7 @@ export default function SongRow({
                 </p>
 
                 {(badges || actions) && (
-                    // Dar ekranda sığmazsa butonlar üste çıkar, rozet tarihin hemen üstünde kalır
+                    // Dar ekranda sığmazsa butonlar üste çıkar, rozet altta kalır
                     <div className="mt-1.5 flex flex-wrap-reverse items-center gap-x-2 gap-y-1.5">
                         {badges && (
                             <div className="flex items-center gap-1.5 whitespace-nowrap text-xs">
@@ -77,7 +77,7 @@ export default function SongRow({
                             </div>
                         )}
                         {actions && (
-                            <div className="ml-auto flex shrink-0 items-center gap-1">
+                            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                                 {actions}
                             </div>
                         )}

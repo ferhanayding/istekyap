@@ -20,14 +20,14 @@ export default function ClosedBanner() {
     return (
         <div
             role="status"
-            className="relative z-10 mx-4 mt-2 flex shrink-0 items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-2"
+            className="relative z-10 mx-5 mt-2 flex shrink-0 items-center gap-2 rounded-xl bg-accent/10 px-3 py-2"
         >
             <Music2 size={15} className="shrink-0 text-accent" />
-            <p className="text-[13px] font-semibold leading-snug text-ink">
+            <p className="text-[13px] font-medium leading-snug text-muted">
                 {text}
                 {/* Gece kapalıyken: bir sonraki sahnenin günü ve yeri (dashboard'dan yazılır) */}
                 {!nightOpen && nextShow && (
-                    <span className="mt-0.5 block font-bold text-accent">
+                    <span className="mt-1 block font-bold text-accent">
                         {t("Sonraki sahne: {x}", { x: nextShow })}
                     </span>
                 )}

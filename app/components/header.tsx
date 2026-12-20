@@ -10,9 +10,9 @@ import { INSTAGRAM_HANDLE, INSTAGRAM_URL, InstagramIcon } from "./Instagram";
 
 export default function Header() {
     const t = useT();
-    // Gece kapalıyken Instagram aşağıda kocaman görünür (FollowUs), burada tekrar etmesin
+    // Gece kapalıyken Instagram aşağıda görünür (FollowUs), burada tekrar etmesin
     const { loaded, nightOpen } = useSystem();
-    const bigInstagram = loaded && !nightOpen;
+    const showFollowCard = loaded && !nightOpen;
     return (
         <header className="relative shrink-0 px-5 pb-2 pt-3">
             <div className="flex items-center justify-between gap-3">
@@ -34,7 +34,7 @@ export default function Header() {
             </div>
 
             {/* Grubun Instagram'ı: başlığın altında, telefonda da tam görünür */}
-            {!bigInstagram && (
+            {!showFollowCard && (
                 <a
                     href={INSTAGRAM_URL}
                     target="_blank"

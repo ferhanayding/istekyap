@@ -66,7 +66,7 @@ export default function RequestsPanel({ feed }: { feed: RequestFeed }) {
             {/* Başlık yerine sekmeler: alan listeye kalsın */}
             <div
                 role="tablist"
-                aria-label={t("İstek Listesi")}
+                aria-label={t("İstekler")}
                 className="mb-1.5 flex shrink-0 rounded-full bg-raised p-1"
             >
                 {(
@@ -134,7 +134,7 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                     {system.requestsOpen ? (
                         <p>
                             {t(
-                                'Henüz istek yok. Yukarıdaki "İstek Parça Yap" butonuna dokun, şarkını ara ve ilk isteği sen yap.'
+                                'Henüz istek yok. Yukarıdaki "Şarkı İste" butonuna dokun, şarkını ara ve ilk isteği sen yap.'
                             )}
                         </p>
                     ) : (
@@ -166,7 +166,7 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                         const badge = BADGE[r.status] ?? BADGE.pending;
                         const playing = system.nowPlaying === r.spotify_id;
 
-                        // Oy sadece çalınmış şarkılara (butonlar ve toplam her kartta görünür)
+                        // Oy sadece çalınmış şarkılara (diğerlerinde sadece toplamlar görünür)
                         const wasPlayed =
                             r.status === "played" || system.played.has(r.spotify_id);
                         const isMine = mine.ids.has(r.spotify_id);

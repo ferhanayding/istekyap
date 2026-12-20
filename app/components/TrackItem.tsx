@@ -65,11 +65,8 @@ export default memo(function TrackItem({
                     </span>
                 ) : null
             }
-            // Eklenme tarihi "Yeni" rozetinin altında
-            meta={added && <span className="truncate">{tr(added.key, { n: added.n })}</span>}
             actions={
                 <>
-                    {/* Her zaman görünür: oy sadece bu gece çalınınca verilir */}
                     <VoteButtons
                         id={t.id}
                         name={t.name}

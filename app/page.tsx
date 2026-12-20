@@ -33,7 +33,6 @@ export default async function Home() {
                   <MineProvider>
                     <ClosedBanner />
                     <Header />
-                    {/* Gece kapalıyken grubun Instagram'ı, kocaman */}
                     <FollowUs />
                     <RequestButton />
                     <PollCard />

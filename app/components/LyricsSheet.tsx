@@ -48,7 +48,7 @@ export function LyricsButton({
                 open({ name, artists });
             }}
             aria-label={t("{name} şarkısının sözlerini aç", { name })}
-            className={`relative h-7 shrink-0 rounded-full bg-accent/15 px-2.5 text-xs font-bold leading-none text-accent transition after:absolute after:-inset-1.5 after:content-[''] hover:bg-accent/25 ${className}`}
+            className={`relative h-9 shrink-0 rounded-full bg-accent/15 px-3 text-[13px] font-bold leading-none text-accent transition hover:bg-accent/25 ${className}`}
         >
             {t("Sözler")}
         </button>

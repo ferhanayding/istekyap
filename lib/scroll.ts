@@ -2,9 +2,9 @@ export const CLEAR_SEARCH_EVENT = "istek:aramayi-temizle";
 
 // Çalan şarkının satırına kayar (playlist ya da istek listesi, hangisindeyse)
 export function scrollToTrack(id: string) {
-    const el =
-        document.getElementById(`track-${id}`) ??
-        document.getElementById(`req-${id}`);
+    // İki sekme de DOM'da kalır. Yalnızca açık listedeki satıra kay.
+    const el = [document.getElementById(`track-${id}`), document.getElementById(`req-${id}`)]
+        .find((row) => row?.getClientRects().length);
     const box = el?.closest<HTMLElement>("[data-scroll-list]");
     if (!el || !box) return;
 

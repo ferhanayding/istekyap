@@ -155,10 +155,10 @@ export default function RequestHistory({
             >
                 {visible.length === 0 ? (
                     <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
-                        {t(
-                            '"{q}" daha önce istenmemiş. Yukarıdaki "İstek Parça Yap" butonundan arayabilirsin.',
+                        {system.requestsOpen ? t(
+                            '"{q}" daha önce istenmemiş. Yukarıdaki "Şarkı İste" butonundan arayabilirsin.',
                             { q: query.trim() }
-                        )}
+                        ) : t("Şarkı bulunamadı.")}
                     </p>
                 ) : (
                     <ul>
