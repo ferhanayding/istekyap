@@ -54,7 +54,7 @@ async function postAnswer(
     return { offset: typeof data?.now === "number" ? data.now - (t0 + Date.now()) / 2 : null };
 }
 
-// Soru ve kim daha yakın maçı: 1, 5 ya da 10 soru herkese aynı anda gelir. Soru: doğru cevap
+// Soru ve kim daha yakın maçı: 1, 3, 5 ya da 10 soru herkese aynı anda gelir. Soru: doğru cevap
 // 1 puan; kim daha yakın: en yakın üç tahmin 3, 2, 1 puan. Eşit puanda averaj (puan getiren cevaplarda kalan
 // saniyelerin toplamı) kazanır. Her sorudan sonra doğru cevap ve sıralama görünür.
 export default function MatchView({

@@ -19,13 +19,13 @@ export const RACE_AFTER_FIRST_MS = 3_000;
 /** Saniyede en fazla sayılan kaydırma: otomatik araçla hile olmasın */
 export const RACE_MAX_TPS = 8;
 /** Soru maçı: soru başına cevap süresi */
-export const QUIZ_ANSWER_MS = 10_000;
+export const QUIZ_ANSWER_MS = 8_000;
 /** Kim daha yakın maçı: soru başına sayı yazma süresi */
 export const GUESS_ANSWER_MS = 20_000;
 /** Maçta iki soru arası: doğru cevap ve sıralama görünür */
 export const STEP_REVEAL_MS = 5_000;
 /** Dashboard'dan seçilebilen soru sayıları */
-export const MATCH_SIZES = [1, 5, 10] as const;
+export const MATCH_SIZES = [1, 3, 5, 10] as const;
 /** Kim daha yakında her soruda en yakın üç tahminin puanı */
 export const GUESS_POINTS = [3, 2, 1] as const;
 /** Tam 10 saniye: hedef, sayacın görünür kaldığı süre, basmak için en geç an (herkes basarsa erken biter) */
@@ -61,7 +61,7 @@ export type GameRound = {
     finishedAt: string | null;
     winner: GamePlayer | null;
     race?: { goal: number; progress: RaceProgress[] };
-    /** Soru maçı: 1, 5 ya da 10 soru; doğru cevap 1 puan */
+    /** Soru maçı: 1, 3, 5 ya da 10 soru; doğru cevap 1 puan */
     quiz?: Match;
     wheel?: { order: string[]; winnerIndex: number; turns: number };
     /** Kim daha yakın maçı: her soruda en yakın üç tahmin 3, 2, 1 puan */

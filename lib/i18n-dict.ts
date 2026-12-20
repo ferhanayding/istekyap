@@ -369,7 +369,7 @@ export const DICT = {
     "Doğru cevap": { en: "Correct answer", az: "Düz cavab" },
     "En yakın tahminler": { en: "Closest guesses", az: "Ən yaxın təxminlər" },
     "En uçuk tahmin": { en: "Wildest guess", az: "Ən uçuq təxmin" },
-    // Soru maçı (1, 5, 10 soru)
+    // Soru maçı (1, 3, 5, 10 soru)
     "Soru {i}/{n}": { en: "Question {i}/{n}", az: "Sual {i}/{n}" },
     "Her doğru 1 puan. Eşitlikte sadece doğru cevaplarda kalan süreler toplanır.": {
         en: "Each right answer is 1 point. On a tie, only time saved on correct answers counts.",

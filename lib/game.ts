@@ -523,7 +523,7 @@ export async function cancelRound(): Promise<void> {
     notifyLive("game");
 }
 
-// Dashboard: challenge başlat. count: soru ve kim daha yakında soru sayısı (1, 5, 10); sorular
+// Dashboard: challenge başlat. count: soru ve kim daha yakında soru sayısı (1, 3, 5, 10); sorular
 // bu oturumda sorulmamışlardan rastgele. insta: soru yerine Instagram takipçi soruları (kategori)
 export async function startRound(kind: GameKind, count = 1, insta?: InstaCategory): Promise<void> {
     const r = await rows(true);
