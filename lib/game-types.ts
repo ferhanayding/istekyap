@@ -98,7 +98,7 @@ export type MatchStep = {
     notes?: string[];
 };
 
-/** Sıralama: puan, eşitlikte averaj (cevaplarda kalan sürelerin toplamı, ms) */
+/** Sıralama: puan, eşitlikte averaj (puan getiren cevaplarda kalan sürelerin toplamı, ms) */
 export type Standing = { id: string; points: number; spare: number; answered: number };
 
 export type Match = {
@@ -237,9 +237,9 @@ export function tugScore(tug: { red: string[]; blue: string[]; pulls: Record<str
 /** Yarış sıralaması: önce bitirenler (bitiş anına göre), sonra en çok dokunan */
 export function rankRace(progress: RaceProgress[]): RaceProgress[] {
     return [...progress].sort((a, b) => {
-        if (a.finishedAt && b.finishedAt) return a.finishedAt < b.finishedAt ? -1 : 1;
+        if (a.finishedAt && b.finishedAt) return a.finishedAt.localeCompare(b.finishedAt) || a.id.localeCompare(b.id);
         if (a.finishedAt) return -1;
         if (b.finishedAt) return 1;
-        return b.taps - a.taps;
+        return b.taps - a.taps || a.id.localeCompare(b.id);
     });
 }

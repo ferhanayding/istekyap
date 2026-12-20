@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useSwipeScore } from "./useSwipeScore";
 import { useT } from "@/lib/i18n";
 import {
     TUG_COLORS,
@@ -13,7 +14,6 @@ import {
 } from "@/lib/game-types";
 import { PlayerRow, RoundShell, useServerNow, useSwipe } from "./shared";
 
-const SEND_MS = 800;
 
 // Halat çekme: herkes Kırmızı ya da Mavi takımda. İpi kendi tarafına kaydırarak çekersin
 // (kırmızı sola, mavi sağa). Takım skoru kişi başı ortalama; kazanan takımın en çok çekeni
@@ -35,11 +35,7 @@ export default function TugView({
 }) {
     const t = useT();
     const now = useServerNow(offset);
-    const [pulls, setPulls] = useState(0);
     const [flash, setFlash] = useState(0);
-    const pullsRef = useRef(0);
-    const sentRef = useRef(0);
-
     const tug = round.tug ?? { red: [], blue: [], pulls: {} };
     const team: TugTeam | null = me ? (tug.red.includes(me.id) ? "red" : tug.blue.includes(me.id) ? "blue" : null) : null;
     const startsAt = Date.parse(round.startsAt);
@@ -48,45 +44,14 @@ export default function TugView({
     const finished = round.status === "finished";
     const counting = running && now > 0 && now < startsAt;
     const pulling = running && now >= startsAt && now <= endsAt;
-    const credited = team ? Math.min(pulls, tugCap(Math.max(0, now - startsAt))) : 0;
+    const server = me ? tug.pulls[me.id] ?? 0 : 0;
+    const cap = tugCap(Math.max(0, Math.min(now, endsAt) - startsAt));
+    const { score: credited, increment } = useSwipeScore(round.id, !!team && running, server, cap,
+        now >= endsAt, onClock);
     const canPull = !!team && pulling;
 
-    const send = useCallback(async () => {
-        if (!team) return;
-        const n = pullsRef.current;
-        if (n <= sentRef.current) return;
-        sentRef.current = n;
-        const t0 = Date.now();
-        try {
-            const res = await fetch("/api/game/tap", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ round: round.id, taps: n }),
-                keepalive: true,
-            });
-            const data = (await res.json().catch(() => null)) as { now?: number } | null;
-            if (typeof data?.now === "number") onClock(data.now - (t0 + Date.now()) / 2);
-            if (!res.ok) sentRef.current = 0;
-        } catch {
-            sentRef.current = 0;
-        }
-    }, [team, round.id, onClock]);
-
-    useEffect(() => {
-        if (!team || !running) return;
-        const timer = setInterval(() => void send(), SEND_MS);
-        return () => clearInterval(timer);
-    }, [team, running, send]);
-
-    // Süre bitince son çekişleri beklemeden gönder
-    useEffect(() => {
-        if (team && running && now > endsAt) void send();
-    }, [team, running, now, endsAt, send]);
-
-    // Kırmızı sola, mavi sağa çeker
     const swipe = useSwipe(team === "red" ? -1 : 1, canPull, () => {
-        pullsRef.current += 1;
-        setPulls(pullsRef.current);
+        increment();
         setFlash((f) => f + 1);
         navigator.vibrate?.(8);
     });

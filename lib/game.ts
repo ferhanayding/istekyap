@@ -239,13 +239,17 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
     const cols = "device_id, player_id, score, choice, answered_at, finished_at";
     const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" ? ", guess" : "";
-    const { data, error } = await db
-        .from("game_entries")
-        .select(cols + extra)
-        .eq("round_id", roundId)
-        .limit(isMatch(kind) ? (GAME_MAX_PLAYERS + 10) * 10 : GAME_MAX_PLAYERS + 10);
-    if (error) throw error;
-    return (data ?? []) as unknown as EntryRow[];
+    // 150 oyuncu × 10 soru tek bir PostgREST sayfasına sığmayabilir.
+    const entries: EntryRow[] = [];
+    const page = isMatch(kind) ? 900 : GAME_MAX_PLAYERS + 10;
+    for (;;) {
+        let query = db.from("game_entries").select(cols + extra).eq("round_id", roundId);
+        if (isMatch(kind)) query = query.order("step");
+        const { data, error } = await query.order("player_id").range(entries.length, entries.length + page - 1);
+        if (error) throw error;
+        entries.push(...((data ?? []) as unknown as EntryRow[]));
+        if (!data || data.length < page) return entries;
+    }
 }
 
 const isMatch = (kind?: GameKind): kind is "quiz" | "closest" => kind === "quiz" || kind === "closest";
@@ -266,7 +270,7 @@ function rankGuesses(value: number, start: number, entries: EntryRow[]): GuessRe
 }
 
 // Maç sıralaması: süresi biten sorulardaki cevaplar. Soru: doğru cevap 1 puan; kim daha yakın:
-// en yakın üç tahmin 3, 2, 1 puan. Eşitlikte averaj: cevaplarda kalan sürelerin toplamı.
+// en yakın üç tahmin 3, 2, 1 puan. Eşitlikte averaj: puan getiren cevaplarda kalan sürelerin toplamı.
 // closed: kaç soru kapandı (baştan itibaren)
 function matchBoard(row: RoundRow, entries: EntryRow[], closed: number): Standing[] {
     const steps = row.data.steps ?? [];
@@ -276,7 +280,7 @@ function matchBoard(row: RoundRow, entries: EntryRow[], closed: number): Standin
     const add = (id: string, points: number, spare: number) => {
         const s = board.get(id) ?? { id, points: 0, spare: 0, answered: 0 };
         s.points += points;
-        s.spare += spare;
+        if (points > 0) s.spare += spare;
         s.answered += 1;
         board.set(id, s);
     };
@@ -332,7 +336,9 @@ function toTug(d: RoundData, entries: EntryRow[]) {
 async function settle(round: RoundRow): Promise<RoundRow> {
     if (round.status !== "running") return round;
     const now = await gameNow();
-    if (now <= ms(round.ends_at)) return round;
+    const grace = round.kind === "race" || round.kind === "tug" ? SWIPE_GRACE_MS
+        : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
+    if (now <= ms(round.ends_at) + grace) return round;
     const winner = pickWinner(round, round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind));
     const finishedAt = new Date(now).toISOString();
     const { data, error } = await db
@@ -356,6 +362,7 @@ async function settle(round: RoundRow): Promise<RoundRow> {
 // İnternet gecikmesi payı: cevap sorunun kapanışından bu kadar sonra gelse de sayılır. Doğru cevap
 // bu pay bitince açıklanır (açıklanan cevabı görüp göndermek mümkün olmasın).
 const ANSWER_GRACE_MS = 500;
+const SWIPE_GRACE_MS = 1500;
 
 // Maçın sorunun açılmasından en fazla bu kadar önce telefona gider (telefon açılış anına kadar
 // gizler): soru herkeste tam zamanında belirsin
@@ -704,11 +711,12 @@ export async function tapRace(deviceId: string, roundId: string, taps: number) {
     if (round.kind !== "race" && round.kind !== "tug") return null;
     const now = await gameNow();
     const start = ms(round.starts_at);
-    if (now < start || now > ms(round.ends_at) + 1500) return null;
+    if (now < start || now > ms(round.ends_at) + SWIPE_GRACE_MS) return null;
 
     // Halat çekme: kaydırma sayısı, bitiş çizgisi yok
     const goal = round.kind === "race" ? (round.data.goal ?? RACE_GOAL) : Infinity;
-    const cap = round.kind === "race" ? tapCap(now - start, goal) : tugCap(now - start);
+    const elapsed = Math.min(now, ms(round.ends_at)) - start;
+    const cap = round.kind === "race" ? tapCap(elapsed, goal) : tugCap(elapsed);
     const credited = Math.min(Math.floor(Math.max(0, taps)), cap);
     const { error } = await db
         .from("game_entries")

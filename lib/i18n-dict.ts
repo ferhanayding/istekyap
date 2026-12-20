@@ -10,6 +10,10 @@ export const DICT = {
     "Yorum yap": { en: "Add comment", az: "Şərh yaz" },
     "Dashboard girişi": { en: "Dashboard login", az: "Dashboard-a giriş" },
     "Dil seç": { en: "Choose language", az: "Dil seç" },
+    "Kısa bir mola verdik, birazdan buradayız!": {
+        en: "We're taking a short break. We'll be right back!",
+        az: "Qısa fasilə verdik, bir azdan qayıdırıq!",
+    },
     "İstekler şu an kapalı, birazdan tekrar açılacak.": {
         en: "Requests are closed right now, they'll reopen soon.",
         az: "İstəklər hazırda bağlıdır, bir azdan yenidən açılacaq.",
@@ -367,13 +371,13 @@ export const DICT = {
     "En uçuk tahmin": { en: "Wildest guess", az: "Ən uçuq təxmin" },
     // Soru maçı (1, 5, 10 soru)
     "Soru {i}/{n}": { en: "Question {i}/{n}", az: "Sual {i}/{n}" },
-    "Her doğru 1 puan. Eşit puanda averaj (kalan saniyelerin toplamı) kazanır.": {
-        en: "Each right answer is 1 point. On a tie, the most time left (added up) wins.",
-        az: "Hər düz cavab 1 xaldır. Xallar bərabərdirsə, qalan saniyələrin cəmi çox olan qalib gəlir.",
+    "Her doğru 1 puan. Eşitlikte sadece doğru cevaplarda kalan süreler toplanır.": {
+        en: "Each right answer is 1 point. On a tie, only time saved on correct answers counts.",
+        az: "Hər düz cavab 1 xaldır. Xallar bərabərdirsə, düzgün cavablarda qalan saniyələrin cəmi çox olan qalib gəlir.",
     },
-    "Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşit puanda averaj kazanır.": {
-        en: "The 3 closest guesses on each question get 3, 2, 1 points. On a tie, time left decides.",
-        az: "Hər sualda ən yaxın 3 təxmin 3, 2, 1 xal alır. Xallar bərabərdirsə, qalan vaxt həll edir.",
+    "Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşitlikte puan getiren tahminlerde kalan süreler toplanır.": {
+        en: "The 3 closest guesses on each question get 3, 2, 1 points. On a tie, only time saved on scoring guesses counts.",
+        az: "Hər sualda ən yaxın 3 təxmin 3, 2, 1 xal alır. Bərabərlikdə yalnız xal gətirən təxminlərdə qalan vaxt hesablanır.",
     },
     "Doğru cevap 1 puan, hızlı olan averajda öne geçer!": {
         en: "Right answer is 1 point, faster answers win ties!",

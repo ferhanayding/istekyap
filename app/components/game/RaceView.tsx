@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSwipeScore } from "./useSwipeScore";
 import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
 import { ME_COLOR, RoundShell, useServerNow, useSwipe } from "./shared";
 
-const SEND_MS = 800;
 const MAX_LANES = 6;
 
 // At yarışı: soldan sağa kaydırdıkça atın koşar (her kaydırma bir adım). Kaydırmalar telefonda
@@ -29,10 +28,6 @@ export default function RaceView({
 }) {
     const t = useT();
     const now = useServerNow(offset);
-    const [taps, setTaps] = useState(0);
-    const tapsRef = useRef(0);
-    const sentRef = useRef(0);
-
     const goal = round.race?.goal ?? 100;
     const startsAt = Date.parse(round.startsAt);
     const endsAt = Date.parse(round.endsAt);
@@ -40,45 +35,16 @@ export default function RaceView({
     const counting = running && now > 0 && now < startsAt;
     const racing = running && now >= startsAt && now <= endsAt;
     // Sunucunun sayacağı kadar: saniyede 8'den hızlı kaydırsa da at o kadar gider
-    const credited = me ? Math.min(taps, tapCap(Math.max(0, now - startsAt), goal)) : 0;
-    const iFinished = !!me && credited >= goal;
-    const canTap = !!me && racing && !iFinished;
-
-    const send = useCallback(async () => {
-        if (!me) return;
-        const n = tapsRef.current;
-        if (n <= sentRef.current) return;
-        sentRef.current = n;
-        const t0 = Date.now();
-        try {
-            const res = await fetch("/api/game/tap", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ round: round.id, taps: n }),
-                keepalive: true,
-            });
-            const data = (await res.json().catch(() => null)) as { now?: number } | null;
-            if (typeof data?.now === "number") onClock(data.now - (t0 + Date.now()) / 2);
-            if (!res.ok) sentRef.current = 0; // bir sonraki turda yeniden
-        } catch {
-            sentRef.current = 0;
-        }
-    }, [me, round.id, onClock]);
-
-    useEffect(() => {
-        if (!me || !running) return;
-        const timer = setInterval(() => void send(), SEND_MS);
-        return () => clearInterval(timer);
-    }, [me, running, send]);
-
-    // Bitiş çizgisini geçince beklemeden gönder
-    useEffect(() => {
-        if (iFinished) void send();
-    }, [iFinished, send]);
+    const entry = round.race?.progress.find(p => p.id === me?.id);
+    const server = entry?.taps ?? 0;
+    const cap = tapCap(Math.max(0, Math.min(now, endsAt) - startsAt), goal);
+    const { score: credited, increment } = useSwipeScore(round.id, !!entry && running, server, cap,
+        now >= endsAt, onClock, goal);
+    const iFinished = !!entry && credited >= goal;
+    const canTap = !!entry && racing && !iFinished;
 
     const swipe = useSwipe(1, canTap, () => {
-        tapsRef.current += 1;
-        setTaps(tapsRef.current);
+        increment();
         navigator.vibrate?.(6);
     });
 
@@ -87,9 +53,6 @@ export default function RaceView({
     const progress: RaceProgress[] = (round.race?.progress ?? []).map((p) =>
         me && p.id === me.id ? { ...p, taps: Math.max(p.taps, credited) } : p
     );
-    if (me && !progress.some((p) => p.id === me.id)) {
-        progress.push({ id: me.id, taps: credited, finishedAt: null });
-    }
     const ranked = rankRace(progress);
     const myIndex = me ? ranked.findIndex((p) => p.id === me.id) : -1;
     let lanes = ranked.slice(0, MAX_LANES);
@@ -166,7 +129,7 @@ export default function RaceView({
 
             {!finished && (
                 <div className="mt-3 shrink-0">
-                    {me ? (
+                    {entry ? (
                         <div
                             role="button"
                             tabIndex={-1}

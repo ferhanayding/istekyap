@@ -62,7 +62,7 @@ function nextMoment(round: GameRound, serverNow: number): number | null {
             moments.push(stepCloses(starts, i, match.answerMs) + 800);
         }
     }
-    moments.push(Date.parse(round.endsAt) + 700);
+    moments.push(Date.parse(round.endsAt) + (round.kind === "race" || round.kind === "tug" ? 1700 : 700));
     return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
 }
 // Biten challenge'ın sonucu katılanların ekranında kendiliğinden bu kadar açık kalır

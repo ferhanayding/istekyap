@@ -55,7 +55,7 @@ async function postAnswer(
 }
 
 // Soru ve kim daha yakın maçı: 1, 5 ya da 10 soru herkese aynı anda gelir. Soru: doğru cevap
-// 1 puan; kim daha yakın: en yakın üç tahmin 3, 2, 1 puan. Eşit puanda averaj (cevaplarda kalan
+// 1 puan; kim daha yakın: en yakın üç tahmin 3, 2, 1 puan. Eşit puanda averaj (puan getiren cevaplarda kalan
 // saniyelerin toplamı) kazanır. Her sorudan sonra doğru cevap ve sıralama görünür.
 export default function MatchView({
     round,
@@ -193,8 +193,8 @@ export default function MatchView({
                         {index === 0 && match.total > 1 && (
                             <p className="mt-3 max-w-[300px] text-xs text-muted">
                                 {kind === "quiz"
-                                    ? t("Her doğru 1 puan. Eşit puanda averaj (kalan saniyelerin toplamı) kazanır.")
-                                    : t("Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşit puanda averaj kazanır.")}
+                                    ? t("Her doğru 1 puan. Eşitlikte sadece doğru cevaplarda kalan süreler toplanır.")
+                                    : t("Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşitlikte puan getiren tahminlerde kalan süreler toplanır.")}
                             </p>
                         )}
                     </div>

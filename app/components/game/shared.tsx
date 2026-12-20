@@ -205,7 +205,7 @@ export function RoundShell({
     );
 }
 
-// Maç sıralaması: puan, eşitlikte averaj (cevaplarda kalan saniyelerin toplamı). İlk `limit`
+// Maç sıralaması: puan, eşitlikte averaj (puan getiren cevaplarda kalan saniyelerin toplamı). İlk `limit`
 // kişi; ben aşağıdaysam en altta kendi satırım.
 export function Standings({
     board,

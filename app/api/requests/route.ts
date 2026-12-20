@@ -1,3 +1,4 @@
+import { activeRequests } from "@/lib/active-requests";
 import { NextRequest, NextResponse, after } from "next/server";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
 import { getOrCreateDeviceId } from "@/lib/device";
@@ -314,20 +315,11 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
     // Sorgudan önceki an: telefon daha eski bir önbellek kopyasını bunun üstüne yazmaz (lib/fresh)
     const readAt = Date.now();
-    const { data, error } = await supabaseAdmin
-        .from("requests")
-        .select("id, spotify_id, name, artists, cover, status, request_count, created_at, last_requested_at")
-        .is("archived_at", null)
-        .order("created_at", { ascending: false })
-        .limit(300);
-
-    if (error) {
-        console.error(error);
-        return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
-    }
+    const rows = await activeRequests();
+    if (!rows) return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
 
     // Aynı durumdakilerde çok istenen üstte; sort kararlı, eşitler yeniden eskiye kalır
-    const sorted = [...(data ?? [])].sort(
+    const sorted = rows.sort(
         (a, b) =>
             (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) ||
             (b.request_count ?? 1) - (a.request_count ?? 1)

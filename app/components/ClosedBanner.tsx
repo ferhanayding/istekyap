@@ -11,7 +11,9 @@ export default function ClosedBanner() {
     const t = useT();
     if (!loaded || requestsOpen) return null;
 
-    const text = votingOpen
+    const text = nightOpen && !votingOpen
+        ? t("Kısa bir mola verdik, birazdan buradayız!")
+        : votingOpen
         ? t("İstekler şu an kapalı, birazdan tekrar açılacak.")
         : t("Canlı müzik başlayınca istek yapma ve oy verme açılacak.");
 

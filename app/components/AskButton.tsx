@@ -25,7 +25,7 @@ export default function AskButton({
     /** Bu geceki listede: başkasının isteğine katıl */
     join?: boolean;
 }) {
-    const { requestsOpen, played: playedTonight } = useSystem();
+    const { requestsOpen, nightOpen, played: playedTonight } = useSystem();
     const mine = useMine();
     // Bu gece çalındı: tekrar istenemez
     const played = playedTonight.has(id);
@@ -36,7 +36,7 @@ export default function AskButton({
 
     function ask() {
         if (!requestsOpen) {
-            toast.error(t("İstekler şu an kapalı. Canlı müzik başlayınca açılacak."));
+            toast.error(nightOpen ? t("İstekler şu an kapalı.") : t("İstekler şu an kapalı. Canlı müzik başlayınca açılacak."));
             return;
         }
         // Hakkı dolmuşsa kutuyu açmadan söyle
