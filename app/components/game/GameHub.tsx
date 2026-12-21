@@ -113,7 +113,8 @@ export default function GameHub() {
     const session = state?.session ?? null;
     const round = state?.round ?? null;
     const running = round?.status === "running";
-    const awaitingPrize = !!round?.winner && !round.prize;
+    // Çark açıksa kazanan çıktıktan sonra çarkın çevrilmesi beklenir
+    const awaitingPrize = state?.prizeOn !== false && !!round?.winner && !round.prize;
     const amPlayer = !!me && me.session === session?.id;
     const fast = running && (round?.kind === "race" || round?.kind === "tug");
     useEffect(() => {

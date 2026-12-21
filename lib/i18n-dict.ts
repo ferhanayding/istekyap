@@ -340,8 +340,8 @@ export const DICT = {
     Bira: { en: "Beer", az: "Pivə" },
     Çikolata: { en: "Chocolate", az: "Şokolad" },
     Çakmak: { en: "Lighter", az: "Alışqan" },
-    "Haftaya LƏYSAN sahnesine ücretsiz giriş": {
-        en: "Free entry to next week’s LƏYSAN show", az: "Gələn həftə LƏYSAN konsertinə pulsuz giriş",
+    "Bir LƏYSAN sahnesine ücretsiz giriş": {
+        en: "Free entry to one LƏYSAN show", az: "Bir LƏYSAN konsertinə pulsuz giriş",
     },
     "Çark dönüyor…": { en: "Spinning…", az: "Çarx fırlanır…" },
     "Çark durdu!": { en: "The wheel stopped!", az: "Çarx dayandı!" },

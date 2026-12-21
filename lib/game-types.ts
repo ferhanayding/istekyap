@@ -139,6 +139,8 @@ export const byStanding = (a: Standing, b: Standing) => b.points - a.points || b
 
 export type GameState = {
     now: number;
+    /** Ödül çarkı açık mı (kapalıyken telefonlar kazanandan sonra çark beklemez) */
+    prizeOn?: boolean;
     session: { id: string; players: GamePlayer[] } | null;
     round: GameRound | null;
 };

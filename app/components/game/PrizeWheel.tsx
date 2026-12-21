@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/i18n";
-import { DISPLAY_MS, PRIZES, SPIN_MS, slices, type PrizeSpin } from "@/lib/prizes";
+import { DISPLAY_MS, SPIN_MS, prizeColor, slices, type PrizeSpin } from "@/lib/prizes";
 import { useServerNow } from "./shared";
 
 export default function PrizeWheel({ spin, winner, offset }: {
@@ -35,7 +35,9 @@ function Spin({ spin, winner, offset, close }: {
     const progress = Math.min(1, Math.max(0, (now - spin.start) / SPIN_MS));
     const done = progress === 1;
     const angle = (6 * 360 - target.mid) * (1 - (1 - progress) ** 3);
-    const gradient = parts.map(s => PRIZES[s.i].color + " " + s.from + "deg " + s.to + "deg").join(",");
+    const gradient = parts.map(s => prizeColor(s.i) + " " + s.from + "deg " + s.to + "deg").join(",");
+    // Ödül adları dashboard'dan yazılır: sözlükte varsa çevrilir, yoksa olduğu gibi
+    const item = (i: number) => spin.items[i] ?? { label: "?", icon: "🎁" };
     return createPortal(
         <dialog ref={dialog} aria-label={t("Ödül çarkı")} onCancel={close}
             className="fixed inset-0 m-auto max-h-[94dvh] w-[min(92vw,390px)] rounded-3xl border border-line bg-surface p-5 text-center text-ink shadow-2xl backdrop:bg-black/85">
@@ -50,20 +52,20 @@ function Spin({ spin, winner, offset, close }: {
                     {parts.map(({ i, mid, from, to }) => (
                         <div key={i} className="absolute inset-0 flex justify-center pt-[7%]"
                             style={{ transform: "rotate(" + mid + "deg)" }}>
-                            {to - from >= 12 && <span className={to - from < 25 ? "text-base" : "text-3xl"}>{PRIZES[i].icon}</span>}
+                            {to - from >= 12 && <span className={to - from < 25 ? "text-base" : "text-3xl"}>{item(i).icon}</span>}
                         </div>
                     ))}
                 </div>
                 <div className="absolute inset-[39%] grid place-items-center rounded-full border-2 border-ink bg-page text-2xl">🎁</div>
             </div>
             <div role="status" className="mb-3 text-lg font-extrabold text-accent">
-                {done ? <>{PRIZES[spin.index].icon} {t(PRIZES[spin.index].label)}</>
+                {done ? <>{item(spin.index).icon} {t.server(item(spin.index).label)}</>
                     : now < spin.start ? t("Çark hazırlanıyor…") : t("Çark dönüyor…")}
             </div>
             <div className="flex flex-wrap justify-center gap-2">
                 {parts.map(({ i }) => (
-                    <span key={i} className="rounded-xl bg-page px-2 py-1 text-xs font-semibold" style={{color: PRIZES[i].color}}>
-                        {PRIZES[i].icon} {t(PRIZES[i].label)}
+                    <span key={i} className="rounded-xl bg-page px-2 py-1 text-xs font-semibold" style={{color: prizeColor(i)}}>
+                        {item(i).icon} {t.server(item(i).label)}
                     </span>
                 ))}
             </div>

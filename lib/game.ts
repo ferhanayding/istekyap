@@ -1,4 +1,4 @@
-import { weights, SPIN_MS, type PrizeRecord } from "@/lib/prizes";
+import { recordItems, weights, SPIN_MS, type PrizeRecord } from "@/lib/prizes";
 import { MAJORITY } from "@/lib/game-majority";
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -183,7 +183,7 @@ function shuffle<T>(list: T[]): T[] {
 }
 
 // Açık oturum ve son challenge, bellekte 1 sn: yarışta saniyede onlarca paket gelir
-let cached: { at: number; session: SessionRow | null; round: RoundRow | null } | null = null;
+let cached: { at: number; session: SessionRow | null; round: RoundRow | null; prizeOn: boolean } | null = null;
 
 export function clearGameCache() {
     cached = null;
@@ -203,15 +203,16 @@ async function rows(fresh = false) {
     const session = (s.data as SessionRow | null) ?? null;
 
     let round: RoundRow | null = null;
+    let prizeOn = true;
     if (session) {
-        const r = await db
-            .from("game_rounds")
-            .select("*")
-            .eq("session_id", session.id)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
+        const [r, p] = await Promise.all([
+            db.from("game_rounds").select("*").eq("session_id", session.id)
+                .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+            // oduller.sql çalıştırılmadıysa sütun yok: çark eskisi gibi açık sayılır
+            db.from("app_state").select("prize_on").eq("id", 1).maybeSingle(),
+        ]);
         if (r.error) throw r.error;
+        prizeOn = (p.data as { prize_on?: boolean } | null)?.prize_on !== false;
         // Son tur kaldırıldığında daha eski kazananı ve ödülü yeniden gösterme.
         round = r.data?.status === "cancelled" ? null : r.data as RoundRow | null;
         // Çoktan biten challenge'ın sonucu artık gösterilmez
@@ -223,7 +224,7 @@ async function rows(fresh = false) {
             round = null;
         }
     }
-    cached = { at: Date.now(), session, round };
+    cached = { at: Date.now(), session, round, prizeOn };
     return cached;
 }
 
@@ -444,8 +445,9 @@ function toRound(
         winner: row.winner_player_id ? byId.get(row.winner_player_id) ?? null : null,
     };
     if (finished && row.prize) {
-        const { index, start, stock } = row.prize;
-        round.prize = { index, start, weights: weights(stock) };
+        const { index, start } = row.prize;
+        const items = recordItems(row.prize);
+        round.prize = { index, start, weights: weights(items), items: items.map(({ label, icon }) => ({ label, icon })) };
     }
     if (row.kind === "race") {
         round.race = {
@@ -475,7 +477,7 @@ function toRound(
 // Herkese açık durum (reveal: dashboard için sorunun cevabı da)
 export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } = {}): Promise<GameState> {
     const r = await rows(opts.fresh);
-    if (!r.session) return { now: await gameNow(), session: null, round: null };
+    if (!r.session) return { now: await gameNow(), session: null, round: null, prizeOn: r.prizeOn };
     const round = r.round ? await settle(r.round) : null;
     const [players, entries] = await Promise.all([
         playersOf(r.session.id),
@@ -485,6 +487,7 @@ export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } =
     const now = await gameNow();
     return {
         now,
+        prizeOn: r.prizeOn,
         session: { id: r.session.id, players: pub },
         round: round ? toRound(round, entries, pub, now, !!opts.reveal) : null,
     };
