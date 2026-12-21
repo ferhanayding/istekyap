@@ -93,7 +93,9 @@ export default function MatchView({
     const left = Math.max(0, closes - now);
     const mine = answers[index];
     const answered = mine !== undefined;
-    const revealed = step?.answer !== undefined && phase === "reveal";
+    const majority = !!match.majority;
+    const revealed = phase === "reveal" && (majority ? !!step?.winners : step?.answer !== undefined);
+    const wins = (i: number) => majority ? step?.winners?.includes(i) : step?.answer === i;
     const byId = new Map(players.map((p) => [p.id, p]));
     const unit = step?.unit ? ` ${step.unit}` : "";
     const show = (n: number) => `${formatGuess(n)}${unit}`;
@@ -139,7 +141,7 @@ export default function MatchView({
     const myPoints = !revealed
         ? null
         : kind === "quiz"
-          ? answered && mine === step?.answer
+          ? answered && wins(mine)
               ? 1
               : 0
           : myTop >= 0
@@ -161,7 +163,7 @@ export default function MatchView({
         />
     );
 
-    const title = kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
+    const title = majority ? t("Çoğunluk Ne Dedi?") : kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
     const nextIn = Math.max(0, Math.ceil((stepOpens(startsAt, index + 1, match.answerMs) - now) / 1000));
 
     return (
@@ -192,7 +194,7 @@ export default function MatchView({
                         )}
                         {index === 0 && match.total > 1 && (
                             <p className="mt-3 max-w-[300px] text-xs text-muted">
-                                {kind === "quiz"
+                                {majority ? t("En çok oy alan şıklar 1 puan. Eşit puanda hız belirler.") : kind === "quiz"
                                     ? t("Her doğru 1 puan. Eşitlikte sadece doğru cevaplarda kalan süreler toplanır.")
                                     : t("Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşitlikte puan getiren tahminlerde kalan süreler toplanır.")}
                             </p>
@@ -217,8 +219,8 @@ export default function MatchView({
                         {kind === "quiz" && (
                             <ul className="mt-4 space-y-2">
                                 {(step.options ?? []).map((o, i) => {
-                                    const correct = revealed && step.answer === i;
-                                    const wrongPick = revealed && mine === i && step.answer !== i;
+                                    const correct = revealed && wins(i);
+                                    const wrongPick = revealed && mine === i && !correct && !majority;
                                     const picked = mine === i;
                                     return (
                                         <li key={i}>
@@ -321,8 +323,8 @@ export default function MatchView({
                                 {!answered
                                     ? t("Cevap vermedin.")
                                     : myPoints
-                                      ? `${kind === "quiz" ? `${t("Doğru bildin!")} ` : ""}${t("+{n} puan!", { n: myPoints })}`
-                                      : kind === "quiz"
+                                      ? `${majority ? t("Çoğunlukla aynı seçim!") + " " : kind === "quiz" ? `${t("Doğru bildin!")} ` : ""}${t("+{n} puan!", { n: myPoints })}`
+                                      : kind === "quiz" && !majority
                                         ? t("Bilemedin.")
                                         : t("Puan alamadın.")}
                             </p>
@@ -337,7 +339,7 @@ export default function MatchView({
                                   : answered
                                     ? t("Cevabın alındı, sonucu bekle.")
                                     : open
-                                      ? kind === "quiz"
+                                      ? majority ? t("En çok oy alan şıklar 1 puan. Eşit puanda hız belirler.") : kind === "quiz"
                                           ? t("Doğru cevap 1 puan, hızlı olan averajda öne geçer!")
                                           : t("En yakın 3 tahmin puan alır!")
                                       : ""}

@@ -57,7 +57,7 @@ const modules=new Map(Object.entries({
 }));
 function load(id){
     if(modules.has(id))return modules.get(id);
-    assert(/^@\/(lib\/(game[\w-]*|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
+    assert(/^@\/(lib\/(game[\w-]*|prizes|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
     const src=readFileSync(id.slice(2)+'.ts','utf8');
     const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const out={};

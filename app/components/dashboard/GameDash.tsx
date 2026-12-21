@@ -1,5 +1,8 @@
 "use client";
 
+import PrizePanel from "./PrizePanel";
+import PrizeWheel from "../game/PrizeWheel";
+import { DISPLAY_MS } from "@/lib/prizes";
 import { useCallback, useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
@@ -36,7 +39,7 @@ const KIND_LABEL: Record<GameKind, string> = {
 
 // Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
 // düğmesi var: ne açılacağı baştan belli olsun.
-type GameId = GameKind | "insta";
+type GameId = GameKind | "insta" | "majority";
 type GameCard = { id: GameId; emoji: string; name: string; about: string };
 
 const MOVE_GAMES: GameCard[] = [
@@ -73,6 +76,12 @@ const QUESTION_GAMES: GameCard[] = [
         about: "4 şıklı karışık sorular: genel kültür ve Azerbaycan. Her doğru 1 puan.",
     },
     {
+        id: "majority",
+        emoji: "🗳️",
+        name: "Çoğunluk Ne Dedi?",
+        about: "En çok seçilen şıkkı bul, 1 puan kazan. Eşit oy alan lider şıkların hepsi puan getirir. Eşit puanda hız belirler.",
+    },
+    {
         id: "insta",
         emoji: "📸",
         name: "Instagram",
@@ -103,7 +112,7 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
 
 // Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
-export default function GameDash() {
+export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; onDirty: (dirty: boolean) => void }) {
     const [state, setState] = useState<DashState | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [offset, setOffset] = useState(0);
@@ -204,14 +213,15 @@ export default function GameDash() {
 
     const game = [...MOVE_GAMES, ...QUESTION_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
     const hasQuestions = QUESTION_GAMES.some((g) => g.id === picked);
-    const needPlayers = picked === "tug" ? 2 : 1;
+    const needPlayers = picked === "tug" || picked === "majority" ? 2 : 1;
     const ready = players.length >= needPlayers;
     const left = picked === "quiz" ? state?.left.quiz : picked === "closest" ? state?.left.closest : undefined;
 
     function startPicked() {
         void act({
             action: "start",
-            kind: picked === "insta" ? "quiz" : picked,
+            kind: picked === "insta" || picked === "majority" ? "quiz" : picked,
+            majority: picked === "majority",
             ...(hasQuestions ? { count } : {}),
             ...(picked === "insta" ? { insta } : {}),
         });
@@ -258,6 +268,10 @@ export default function GameDash() {
                 {session && <span className="ml-auto text-xs font-bold text-muted">{players.length} kişi</span>}
             </p>
 
+            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={load} now={now} onDirty={onDirty} />
+            {round?.prize && round.winner && now > 0 && now < round.prize.start + DISPLAY_MS && (
+                <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={offset} />
+            )}
             {problem && <p className="mt-2 rounded-md bg-danger/15 px-3 py-2 text-xs font-bold text-danger">{problem}</p>}
 
             {!session && !problem && (
@@ -296,7 +310,7 @@ export default function GameDash() {
                     {round && (
                         <div className="mt-3 rounded-lg bg-raised p-3">
                             <p className="flex items-center gap-2 text-sm font-extrabold">
-                                {step?.notes ? "📸 Instagram" : KIND_LABEL[round.kind]}
+                                {match?.majority ? "🗳️ Çoğunluk Ne Dedi?" : step?.notes ? "📸 Instagram" : KIND_LABEL[round.kind]}
                                 {match && (
                                     <span className="text-xs font-bold text-muted">
                                         · Soru {stepIndex + 1}/{match.total}
@@ -316,9 +330,11 @@ export default function GameDash() {
                                 <div className="mt-2 text-sm">
                                     <p className="font-bold [overflow-wrap:anywhere]">{step.question}</p>
                                     <p className="mt-1 text-xs text-muted">
-                                        Cevap:{" "}
+                                        {" "}{match.majority ? "En çok oy alan" : "Cevap"}:{" "}
                                         <span className="font-extrabold text-accent">
-                                            {step.answer === undefined
+                                            {match.majority
+                                                ? step.winners ? step.winners.map(i => step.options?.[i]).join(" / ") || "Oy yok" : "Oylama sürüyor"
+                                                : step.answer === undefined
                                                 ? "—"
                                                 : round.kind === "quiz"
                                                   ? step.options?.[step.answer]
@@ -419,7 +435,7 @@ export default function GameDash() {
                                 <p className="mt-2 text-[11px] font-bold text-muted">Hareketli oyunlar</p>
                                 <div className="mt-1 grid grid-cols-4 gap-1.5">{MOVE_GAMES.map(gameTile)}</div>
                                 <p className="mt-3 text-[11px] font-bold text-muted">Sorulu oyunlar</p>
-                                <div className="mt-1 grid grid-cols-3 gap-1.5">{QUESTION_GAMES.map(gameTile)}</div>
+                                <div className="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5">{QUESTION_GAMES.map(gameTile)}</div>
                             </div>
 
                             <div className="mt-3 rounded-xl bg-raised p-3">
@@ -469,8 +485,8 @@ export default function GameDash() {
                                 </button>
                                 {!ready && (
                                     <p className="mt-2 text-center text-xs font-bold text-ink">
-                                        {picked === "tug"
-                                            ? `Halat çekme için en az 2 kişi katılmalı (şu an ${players.length}).`
+                                        {needPlayers === 2
+                                            ? `${game.name} için en az 2 kişi katılmalı (şu an ${players.length}).`
                                             : "Başlatmak için en az 1 kişi katılmalı."}
                                     </p>
                                 )}

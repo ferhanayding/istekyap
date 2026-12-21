@@ -1,3 +1,5 @@
+import { weights, SPIN_MS, type PrizeRecord } from "@/lib/prizes";
+import { MAJORITY } from "@/lib/game-majority";
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { notifyLive } from "@/lib/live-server";
@@ -70,6 +72,7 @@ type StepData = {
     notes?: string[];
 };
 type RoundData = {
+    majority?: boolean;
     goal?: number;
     /** Soru ve kim daha yakın maçı */
     steps?: StepData[];
@@ -84,6 +87,7 @@ type RoundData = {
     turns?: number;
 };
 type RoundRow = {
+    prize?: PrizeRecord | null;
     id: string;
     session_id: string;
     kind: GameKind;
@@ -204,17 +208,17 @@ async function rows(fresh = false) {
             .from("game_rounds")
             .select("*")
             .eq("session_id", session.id)
-            .neq("status", "cancelled")
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle();
         if (r.error) throw r.error;
-        round = r.data as RoundRow | null;
+        // Son tur kaldırıldığında daha eski kazananı ve ödülü yeniden gösterme.
+        round = r.data?.status === "cancelled" ? null : r.data as RoundRow | null;
         // Çoktan biten challenge'ın sonucu artık gösterilmez
         if (
             round?.status === "finished" &&
             round.finished_at &&
-            (await gameNow()) - ms(round.finished_at) > ROUND_RESULT_MS
+            (await gameNow()) - Math.max(ms(round.finished_at), round.prize?.start ?? 0) > ROUND_RESULT_MS
         ) {
             round = null;
         }
@@ -269,6 +273,14 @@ function rankGuesses(value: number, start: number, entries: EntryRow[]): GuessRe
         .sort((a, b) => a.diff - b.diff || a.ms - b.ms);
 }
 
+// Beraberlikte en çok oy alan tüm şıklar puan getirir. Boş turda kazanan yok.
+function majorityResult(entries: EntryRow[]) {
+    const counts = [0, 0, 0, 0];
+    for (const e of entries) if (e.choice != null) counts[e.choice]++;
+    const max = Math.max(...counts);
+    return { counts, winners: counts.flatMap((n, i) => n && n === max ? [i] : []) };
+}
+
 // Maç sıralaması: süresi biten sorulardaki cevaplar. Soru: doğru cevap 1 puan; kim daha yakın:
 // en yakın üç tahmin 3, 2, 1 puan. Eşitlikte averaj: puan getiren cevaplarda kalan sürelerin toplamı.
 // closed: kaç soru kapandı (baştan itibaren)
@@ -289,7 +301,8 @@ function matchBoard(row: RoundRow, entries: EntryRow[], closed: number): Standin
         const mine = entries.filter((e) => e.step === i && e.answered_at);
         const spare = (e: EntryRow) => Math.max(0, closes - ms(e.answered_at!));
         if (row.kind === "quiz") {
-            for (const e of mine) add(e.player_id, e.choice === steps[i].answer ? 1 : 0, spare(e));
+            const winners = row.data.majority ? majorityResult(mine).winners : [steps[i].answer];
+            for (const e of mine) add(e.player_id, winners.includes(e.choice ?? -1) ? 1 : 0, spare(e));
         } else {
             const ranked = rankGuesses(steps[i].value ?? 0, stepOpens(start, i, answerMs), mine);
             const points = new Map(ranked.map((g, r) => [g.id, GUESS_POINTS[r] ?? 0]));
@@ -386,7 +399,9 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
         const step: MatchStep = { question: sd.question, answered: mine.length };
         if (row.kind === "quiz") step.options = sd.options ?? [];
         else step.unit = sd.unit ?? "";
-        if (i < closed || reveal) {
+        if (row.data.majority) {
+            if (i < closed) Object.assign(step, majorityResult(mine));
+        } else if (i < closed || reveal) {
             step.answer = row.kind === "quiz" ? sd.answer : sd.value;
             if (sd.notes) step.notes = sd.notes;
             const opens = stepOpens(start, i, answerMs);
@@ -403,7 +418,10 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
         }
         out.push(step);
     }
-    return { total: steps.length, answerMs, steps: out, board: matchBoard(row, entries, reveal ? steps.length : closed) };
+    return {
+        majority: row.data.majority, total: steps.length, answerMs, steps: out,
+        board: matchBoard(row, entries, reveal && !row.data.majority ? steps.length : closed),
+    };
 }
 
 function toRound(
@@ -425,6 +443,10 @@ function toRound(
         finishedAt: row.finished_at,
         winner: row.winner_player_id ? byId.get(row.winner_player_id) ?? null : null,
     };
+    if (finished && row.prize) {
+        const { index, start, stock } = row.prize;
+        round.prize = { index, start, weights: weights(stock) };
+    }
     if (row.kind === "race") {
         round.race = {
             goal: d.goal ?? RACE_GOAL,
@@ -469,7 +491,7 @@ export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } =
 }
 
 // Dashboard: bu oturumda sorulmuş sorular (soru ya da kim daha yakın)
-export async function usedQuestions(kind: "quiz" | "closest" = "quiz"): Promise<number[]> {
+export async function usedQuestions(kind: "quiz" | "closest" = "quiz", majority = false): Promise<number[]> {
     const r = await rows(true);
     if (!r.session) return [];
     const { data, error } = await db
@@ -482,6 +504,7 @@ export async function usedQuestions(kind: "quiz" | "closest" = "quiz"): Promise<
     // Eski tek soruluk kayıtlarda soru numarası data.q'da
     return (data ?? []).flatMap((x) => {
         const d = x.data as RoundData & { q?: number };
+        if (!!d.majority !== majority) return [];
         return d.steps ? d.steps.map((st) => st.q).filter((q) => q >= 0) : typeof d.q === "number" ? [d.q] : [];
     });
 }
@@ -517,6 +540,8 @@ export async function closeSession(): Promise<void> {
 export async function cancelRound(): Promise<void> {
     const r = await rows(true);
     if (!r.round) return;
+    if (r.round.prize && (await gameNow()) < r.round.prize.start + SPIN_MS + 3000)
+        throw new GameError("Ödül çarkının bitmesini bekle.");
     const { error } = await db.from("game_rounds").update({ status: "cancelled" }).eq("id", r.round.id);
     if (error) throw error;
     clearGameCache();
@@ -525,10 +550,12 @@ export async function cancelRound(): Promise<void> {
 
 // Dashboard: challenge başlat. count: soru ve kim daha yakında soru sayısı (1, 3, 5, 10); sorular
 // bu oturumda sorulmamışlardan rastgele. insta: soru yerine Instagram takipçi soruları (kategori)
-export async function startRound(kind: GameKind, count = 1, insta?: InstaCategory): Promise<void> {
+export async function startRound(kind: GameKind, count = 1, insta?: InstaCategory, majority = false): Promise<void> {
     const r = await rows(true);
     if (!r.session) throw new GameError("Önce oyunu aç.");
     if (r.round) {
+        if (r.round.prize && (await gameNow()) < r.round.prize.start + SPIN_MS + 3000)
+            throw new GameError("Ödül çarkının bitmesini bekle.");
         const current = await settle(r.round);
         if (current.status === "running") throw new GameError("Bir oyun zaten sürüyor.");
     }
@@ -540,6 +567,9 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
     let startsAt: number;
     let endsAt: number;
 
+    if (majority && (kind !== "quiz" || insta || players.length < 2)) {
+        throw new GameError("Çoğunluk Ne Dedi? için en az 2 kişi gerekli.");
+    }
     if (kind === "race") {
         data = { goal: RACE_GOAL };
         startsAt = now + COUNTDOWN_MS;
@@ -549,10 +579,15 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
         const probe = await db.from("game_entries").select("step").limit(1);
         if (probe.error) throw probe.error.code === "42703" ? new GameError(NEED_NEW_SQL) : probe.error;
         const answerMs = kind === "quiz" ? QUIZ_ANSWER_MS : GUESS_ANSWER_MS;
-        const qs = kind === "quiz" && insta ? [] : await pickQuestions(kind, kind === "quiz" ? QUESTIONS.length : GUESSES.length, count);
+        const total = majority ? MAJORITY.length : kind === "quiz" ? QUESTIONS.length : GUESSES.length;
+        const qs = kind === "quiz" && insta ? [] : await pickQuestions(kind, total, count, majority);
         const fromInsta: StepData[] =
             kind === "quiz" && insta ? instaQuestions(insta, count).map((x) => ({ q: -1, ...x })) : [];
         const steps: StepData[] = fromInsta.length ? fromInsta : qs.map((q) => {
+            if (majority) {
+                const [question, ...options] = MAJORITY[q];
+                return { q, question, options: shuffle(options) };
+            }
             if (kind === "closest") {
                 const item = GUESSES[q];
                 return { q, question: item.q, value: item.a, unit: item.unit ?? "" };
@@ -561,7 +596,7 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
             const options = shuffle([item.a, ...item.wrong]);
             return { q, question: item.q, options, answer: options.indexOf(item.a) };
         });
-        data = { steps, answerMs };
+        data = { steps, answerMs, majority };
         startsAt = now + COUNTDOWN_MS;
         endsAt = stepCloses(startsAt, steps.length - 1, answerMs);
     } else if (kind === "tug") {
@@ -615,8 +650,8 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
 export const NEED_NEW_SQL = "Bu oyun için supabase/oyunlar.sql'i Supabase'de bir kez daha çalıştır.";
 
 // Bu oturumda sorulmamışlardan rastgele n soru (yetmezse sorulmuşlardan tamamlanır)
-async function pickQuestions(kind: "quiz" | "closest", total: number, n: number): Promise<number[]> {
-    const used = new Set(await usedQuestions(kind));
+async function pickQuestions(kind: "quiz" | "closest", total: number, n: number, majority: boolean): Promise<number[]> {
+    const used = new Set(await usedQuestions(kind, majority));
     const all = Array.from({ length: total }, (_, i) => i);
     const fresh = shuffle(all.filter((i) => !used.has(i)));
     const old = shuffle(all.filter((i) => used.has(i)));

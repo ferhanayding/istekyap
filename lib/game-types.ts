@@ -1,3 +1,4 @@
+import type { PrizeSpin } from "./prizes";
 // "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
 export const GAME_TITLE = "Kim Sarhoş Olmak İster?";
@@ -51,6 +52,7 @@ export type GamePlayer = { id: string; name: string; color: string };
 export type RaceProgress = { id: string; taps: number; finishedAt: string | null };
 
 export type GameRound = {
+    prize?: PrizeSpin;
     id: string;
     kind: GameKind;
     status: "running" | "finished";
@@ -82,6 +84,7 @@ export type GuessResult = { id: string; guess: number; diff: number; ms: number 
 
 /** Maçın bir sorusu. Soru açılmadan gelmez; cevap, sorunun süresi bitince gelir. */
 export type MatchStep = {
+    winners?: number[];
     question: string;
     /** Soru: şıklar */
     options?: string[];
@@ -102,6 +105,7 @@ export type MatchStep = {
 export type Standing = { id: string; points: number; spare: number; answered: number };
 
 export type Match = {
+    majority?: boolean;
     /** Toplam soru sayısı ve soru başına süre */
     total: number;
     answerMs: number;

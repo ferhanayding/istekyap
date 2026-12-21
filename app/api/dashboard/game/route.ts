@@ -71,7 +71,8 @@ export async function POST(req: NextRequest) {
                 await startRound(
                     body.kind,
                     MATCH_SIZES.includes(body.count) ? body.count : 1,
-                    INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined
+                    INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined,
+                    body.majority === true
                 );
                 break;
             case "cancel":

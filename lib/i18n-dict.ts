@@ -335,10 +335,24 @@ export const DICT = {
     // Şans çarkı
     "Şans çarkı": { en: "Wheel of fortune", az: "Bəxt çarxı" },
     "Çark hazırlanıyor…": { en: "Getting the wheel ready…", az: "Çarx hazırlanır…" },
+    "Ödül çarkı": { en: "Prize wheel", az: "Hədiyyə çarxı" },
+    Shot: { en: "Shot", az: "Şot" },
+    Bira: { en: "Beer", az: "Pivə" },
+    Çikolata: { en: "Chocolate", az: "Şokolad" },
+    Çakmak: { en: "Lighter", az: "Alışqan" },
+    "Haftaya LƏYSAN sahnesine ücretsiz giriş": {
+        en: "Free entry to next week’s LƏYSAN show", az: "Gələn həftə LƏYSAN konsertinə pulsuz giriş",
+    },
     "Çark dönüyor…": { en: "Spinning…", az: "Çarx fırlanır…" },
     "Çark durdu!": { en: "The wheel stopped!", az: "Çarx dayandı!" },
     "{n} kişi çarkta": { en: ["{n} on the wheel", "{n} on the wheel"], az: "{n} nəfər çarxda" },
     // Soru
+    "Çoğunluk Ne Dedi?": { en: "What Did Most People Say?", az: "Çoxluq nə dedi?" },
+    "En çok oy alan şıklar 1 puan. Eşit puanda hız belirler.": {
+        en: "All top picks earn 1 point. Speed breaks score ties.",
+        az: "Ən çox səs alan variantlar 1 xal qazandırır. Xallar bərabərdirsə, sürət qalibi müəyyən edir.",
+    },
+    "Çoğunlukla aynı seçim!": { en: "You picked a top answer!", az: "Çoxluqla eyni seçim!" },
     Soru: { en: "Question", az: "Sual" },
     "Soru geliyor…": { en: "Question coming…", az: "Sual gəlir…" },
     "En hızlı doğru cevap kazanır!": { en: "Fastest correct answer wins!", az: "Ən tez düz cavab qalib gəlir!" },

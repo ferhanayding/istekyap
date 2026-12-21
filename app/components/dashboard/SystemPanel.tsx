@@ -226,6 +226,7 @@ export default function SystemPanel({
 
     // Saat yazıları ve "Geri al"ın süresi için: yarım dakikada bir güncellenir
     const [now, setNow] = useState(0);
+    const [prizeDirty, setPrizeDirty] = useState(false);
     useEffect(() => {
         const tick = () => setNow(Date.now());
         const first = setTimeout(tick, 0);
@@ -311,7 +312,7 @@ export default function SystemPanel({
                 ) : (
                     <button
                         type="button"
-                        disabled={busy}
+                        disabled={busy || prizeDirty}
                         onClick={() =>
                             run(
                                 { action: "start_night" },
@@ -321,7 +322,7 @@ export default function SystemPanel({
                         className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                     >
                         <Play size={16} fill="currentColor" />
-                        Geceyi başlat
+                        {prizeDirty ? "Önce ödülleri kaydet" : "Geceyi başlat"}
                     </button>
                 )}
 
@@ -347,7 +348,7 @@ export default function SystemPanel({
             </div>
 
             {/* Oyunlar: "Kim Sarhoş Olmak İster?" (oyunu aç, challenge başlat, kazanan) */}
-            <GameDash />
+            <GameDash nightOpen={state.nightOpen} onDirty={setPrizeDirty} />
 
             {/* Anahtarlar: gece başlat/bitir bunları kendisi açıp kapatır, gece içinde elle de değişir */}
             <div className="rounded-lg bg-surface px-4 py-1">

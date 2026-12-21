@@ -6,6 +6,8 @@ import { useT } from "@/lib/i18n";
 import { GAME_TITLE, STEP_REVEAL_MS, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
+import PrizeWheel from "./PrizeWheel";
+import { DISPLAY_MS } from "@/lib/prizes";
 import WheelView from "./WheelView";
 import MatchView from "./MatchView";
 import TenView from "./TenView";
@@ -111,12 +113,15 @@ export default function GameHub() {
     const session = state?.session ?? null;
     const round = state?.round ?? null;
     const running = round?.status === "running";
+    const awaitingPrize = !!round?.winner && !round.prize;
     const amPlayer = !!me && me.session === session?.id;
     const fast = running && (round?.kind === "race" || round?.kind === "tug");
     useEffect(() => {
         const every = fast
             ? LIVE_POLL_MS
-            : running
+            : awaitingPrize
+              ? live ? 7000 : ROUND_POLL_MS
+              : running
               ? live
                   ? ROUND_POLL_MS
                   : LIVE_POLL_MS
@@ -133,7 +138,7 @@ export default function GameHub() {
             if (!document.hidden) void load();
         }, every);
         return () => clearInterval(timer);
-    }, [load, fast, running, session, live, amPlayer]);
+    }, [load, fast, running, awaitingPrize, session, live, amPlayer]);
 
     // Sorunun açılış / kapanış ve bitiş anında beklemeden sor (sürüm: o an, herkeste aynı)
     const serverNow = state?.now ?? 0;
@@ -198,10 +203,13 @@ export default function GameHub() {
                   ? t("Tam 10 saniye")
                   : k === "tug"
                     ? t("Halat çekme")
-                    : t("Soru");
+                    : round?.quiz?.majority ? t("Çoğunluk Ne Dedi?") : t("Soru");
 
     return (
         <>
+            {round?.prize && round.winner && state.now < round.prize.start + DISPLAY_MS && (
+                <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={clock.offset} />
+            )}
             <section className="relative z-10 shrink-0 px-5 pt-2" aria-label={GAME_TITLE}>
                 <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-3">
                     <div className="flex items-center gap-2">
