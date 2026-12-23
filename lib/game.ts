@@ -652,13 +652,19 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
 
 export const NEED_NEW_SQL = "Bu oyun için supabase/oyunlar.sql'i Supabase'de bir kez daha çalıştır.";
 
-// Bu oturumda sorulmamışlardan rastgele n soru (yetmezse sorulmuşlardan tamamlanır)
+// Bu oturumda sorulmamışlardan rastgele n soru (yetmezse sorulmuşlardan tamamlanır).
+// "always" işaretli bilgi sorusu bu oturumda sorulmadıysa maçın sonuna kesin girer.
 async function pickQuestions(kind: "quiz" | "closest", total: number, n: number, majority: boolean): Promise<number[]> {
     const used = new Set(await usedQuestions(kind, majority));
     const all = Array.from({ length: total }, (_, i) => i);
     const fresh = shuffle(all.filter((i) => !used.has(i)));
     const old = shuffle(all.filter((i) => used.has(i)));
-    return [...fresh, ...old].slice(0, Math.max(1, Math.min(n, total)));
+    const size = Math.max(1, Math.min(n, total));
+    const always = kind === "quiz" && !majority
+        ? fresh.filter((i) => QUESTIONS[i].always).slice(0, size)
+        : [];
+    const rest = [...fresh, ...old].filter((i) => !always.includes(i));
+    return [...rest.slice(0, size - always.length), ...always];
 }
 
 function checkName(name: string) {
