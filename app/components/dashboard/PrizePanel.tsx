@@ -29,12 +29,18 @@ export default function PrizePanel({ open, round, reload, now, onDirty }: {
     useEffect(() => onDirty(dirty), [dirty, onDirty]);
     useEffect(() => {
         const controller = new AbortController();
-        async function read() {
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        async function read(attempt = 0) {
             try {
                 const res = await fetch("/api/dashboard/prizes", { cache: "no-store", signal: controller.signal });
                 const data = await res.json();
                 if (controller.signal.aborted) return;
                 const checked = checkItems(data.items);
+                // Gece az önce açıldı ya da kapandı, panel henüz öğrenmedi: hata gösterme, yeniden bak
+                if (res.ok && open !== data.open && attempt < 5) {
+                    retry = setTimeout(() => void read(attempt + 1), 1_500);
+                    return;
+                }
                 if (!res.ok || "error" in checked || open !== data.open) {
                     setProblem(data.error || "Ödüller güncellenemedi.");
                     return;
@@ -47,7 +53,10 @@ export default function PrizePanel({ open, round, reload, now, onDirty }: {
             }
         }
         void read();
-        return () => controller.abort();
+        return () => {
+            clearTimeout(retry);
+            controller.abort();
+        };
     }, [open, revision, spin?.start]);
 
     const items: PrizeItem[] = (rows ?? []).map((r) => ({ ...r, count: Number(r.count) || 0 }));

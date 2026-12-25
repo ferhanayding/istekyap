@@ -8,6 +8,8 @@ import { hasLink } from "@/lib/visitor-types";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
 import { instaQuestions, type InstaCategory } from "@/lib/game-insta";
+import { WORD_LETTERS, judge, needsLookup, wordKey, type Verdict, type WordRow } from "@/lib/game-words";
+import { lookupTdk } from "@/lib/tdk";
 import {
     COUNTDOWN_MS,
     GAME_MAX_PLAYERS,
@@ -15,6 +17,11 @@ import {
     TEN_MAX_MS,
     TEN_TARGET_MS,
     TUG_MS,
+    WORDS_POINTS,
+    WORDS_REVIEW_MS,
+    WORDS_WRITE_MS,
+    WORD_CATEGORIES,
+    WORD_MAX,
     tugCap,
     tugScore,
     NAME_MAX,
@@ -43,6 +50,10 @@ import {
     type GameState,
     type GuessResult,
     type MyPlayer,
+    type WordCategory,
+    type WordReview,
+    type Words,
+    type WordsRound,
 } from "@/lib/game-types";
 
 // "Kim Sarhoş Olmak İster?" (supabase/oyunlar.sql). Akış: dashboard "Oyunu aç" → ziyaretçiler bir
@@ -85,6 +96,9 @@ type RoundData = {
     blue?: string[];
     winnerIndex?: number;
     turns?: number;
+    /** İsim Şehir: harf ve tur bitince kesinleşen kararlar ("isim:ayse" → kabul mü) */
+    letter?: string;
+    verdicts?: Record<string, boolean>;
 };
 type RoundRow = {
     prize?: PrizeRecord | null;
@@ -108,6 +122,8 @@ type EntryRow = {
     step?: number | null;
     answered_at: string | null;
     finished_at: string | null;
+    /** İsim Şehir: yazılanlar */
+    words?: Words | null;
 };
 
 const ms = (iso: string) => Date.parse(iso);
@@ -243,7 +259,7 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
 // oyunlar bozulmasın. Maçta oyuncu başına soru sayısı kadar satır olur.
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
     const cols = "device_id, player_id, score, choice, answered_at, finished_at";
-    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" ? ", guess" : "";
+    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" ? ", guess" : kind === "words" ? ", words" : "";
     // 150 oyuncu × 10 soru tek bir PostgREST sayfasına sığmayabilir.
     const entries: EntryRow[] = [];
     const page = isMatch(kind) ? 900 : GAME_MAX_PLAYERS + 10;
@@ -353,20 +369,30 @@ async function settle(round: RoundRow): Promise<RoundRow> {
     const grace = round.kind === "race" || round.kind === "tug" ? SWIPE_GRACE_MS
         : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
     if (now <= ms(round.ends_at) + grace) return round;
-    const winner = pickWinner(round, round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind));
+    const entries = round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind);
+    let winner: string | null;
+    let data: RoundData | undefined;
+    if (round.kind === "words") {
+        // Kararlar burada donar: sonradan gelen sözlük cevabı kazananı değiştirmesin
+        const judged = judgeAll(round, entries, await wordRows(entries));
+        data = { ...round.data, verdicts: Object.fromEntries([...judged].map(([k, v]) => [k, v.ok])) };
+        const best = wordsBoard({ ...round, data }, entries).board[0];
+        winner = best && best.points > 0 ? best.id : null;
+    } else winner = pickWinner(round, entries);
     const finishedAt = new Date(now).toISOString();
-    const { data, error } = await db
+    const { data: saved, error } = await db
         .from("game_rounds")
-        .update({ status: "finished", finished_at: finishedAt, winner_player_id: winner })
+        .update({ status: "finished", finished_at: finishedAt, winner_player_id: winner, ...(data ? { data } : {}) })
         .eq("id", round.id)
         .eq("status", "running")
         .select("*")
         .maybeSingle();
     if (error) throw error;
     clearGameCache();
-    if (data) notifyLive("game");
-    return (data as RoundRow | null) ?? {
+    if (saved) notifyLive("game");
+    return (saved as RoundRow | null) ?? {
         ...round,
+        data: data ?? round.data,
         status: "finished",
         finished_at: finishedAt,
         winner_player_id: winner,
@@ -425,12 +451,210 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
     };
 }
 
+// ---- İsim Şehir ----
+// ends_at grubun bakma süresinin de sonu; yazma ondan WORDS_REVIEW_MS önce biter (herkes gönderince
+// ends_at öne çekilir, yazma süresi de onunla kısalır).
+const closesOf = (row: RoundRow) => ms(row.ends_at) - WORDS_REVIEW_MS;
+// Süre bitince telefonlar yazılanı kendiliğinden gönderir: hepsi aynı anda gelir, yavaş internete pay
+const WORDS_GRACE_MS = 4_000;
+const verdictKey = (c: WordCategory, text: string) => `${c}:${wordKey(text)}`;
+
+async function wordRows(entries: EntryRow[]): Promise<WordRow[]> {
+    const keys = [
+        ...new Set(entries.flatMap((e) => WORD_CATEGORIES.map((c) => wordKey(e.words?.[c] ?? "")).filter(Boolean))),
+    ];
+    // Adres çok uzamasın diye parça parça
+    const parts: string[][] = [];
+    for (let i = 0; i < keys.length; i += 100) parts.push(keys.slice(i, i + 100));
+    const found = await Promise.all(
+        parts.map(async (part) => {
+            const { data, error } = await db
+                .from("game_words")
+                .select("category, word, ok, source, found")
+                .in("word", part);
+            if (error) throw error;
+            return (data ?? []) as WordRow[];
+        })
+    );
+    return found.flat();
+}
+
+// Turdaki bütün farklı cevapların kararı
+function judgeAll(row: RoundRow, entries: EntryRow[], known: WordRow[]): Map<string, Verdict> {
+    const byKey = new Map(known.map((w) => [`${w.category}:${w.word}`, w]));
+    const out = new Map<string, Verdict>();
+    for (const e of entries) {
+        for (const c of WORD_CATEGORIES) {
+            const text = e.words?.[c];
+            if (!text) continue;
+            const key = verdictKey(c, text);
+            if (!out.has(key)) out.set(key, judge(c, text, row.data.letter ?? "", byKey.get(key)));
+        }
+    }
+    return out;
+}
+
+// Puanlar (kesinleşmiş kararlarla): kabul edilen cevap tekse 10, başkası da yazdıysa 5.
+// Eşitlikte önce gönderen.
+function wordsBoard(row: RoundRow, entries: EntryRow[]): Required<Pick<WordsRound, "board" | "answers" | "rejected">> {
+    const ok = row.data.verdicts ?? {};
+    const count = new Map<string, number>();
+    const each = (e: EntryRow) =>
+        WORD_CATEGORIES.flatMap((c) => {
+            const text = e.words?.[c];
+            return text ? [{ c, text, key: verdictKey(c, text) }] : [];
+        });
+    for (const e of entries) for (const x of each(e)) count.set(x.key, (count.get(x.key) ?? 0) + 1);
+
+    const board: Standing[] = [];
+    const answers: NonNullable<WordsRound["answers"]> = {};
+    const rejected = new Map<string, string>();
+    for (const e of entries) {
+        if (!e.answered_at) continue;
+        const mine: (typeof answers)[string] = {};
+        let points = 0;
+        for (const { c, text, key } of each(e)) {
+            const p = !ok[key] ? 0 : count.get(key) === 1 ? WORDS_POINTS.unique : WORDS_POINTS.shared;
+            const rude = isBlockedComment(text) || hasLink(text);
+            mine[c] = { text: rude ? "" : text, points: p };
+            points += p;
+            if (!ok[key] && !rude && wordKey(text)) rejected.set(wordKey(text), text);
+        }
+        answers[e.player_id] = mine;
+        const spare = Math.max(0, ms(row.starts_at) + WORDS_WRITE_MS - ms(e.answered_at));
+        board.push({ id: e.player_id, points, spare, answered: Object.keys(mine).length });
+    }
+    return { board: board.sort(byStanding), answers, rejected: [...rejected.values()].slice(0, 12) };
+}
+
+function wordsReview(row: RoundRow, entries: EntryRow[], known: WordRow[]): WordReview[] {
+    const verdicts = judgeAll(row, entries, known);
+    const list = new Map<string, WordReview>();
+    for (const e of entries) {
+        for (const c of WORD_CATEGORIES) {
+            const text = e.words?.[c];
+            if (!text) continue;
+            const key = verdictKey(c, text);
+            const seen = list.get(key);
+            if (seen) seen.count += 1;
+            else list.set(key, { category: c, word: wordKey(text), text, count: 1, ...verdicts.get(key)! });
+        }
+    }
+    return [...list.values()].sort((a, b) => Number(b.ask) - Number(a.ask));
+}
+
+function toWords(row: RoundRow, entries: EntryRow[], known: WordRow[], reveal: boolean): WordsRound {
+    const finished = row.status === "finished";
+    return {
+        letter: row.data.letter ?? "",
+        closesAt: new Date(closesOf(row)).toISOString(),
+        answered: entries.filter((e) => e.answered_at).length,
+        ...(finished ? wordsBoard(row, entries) : {}),
+        ...(reveal && !finished ? { review: wordsReview(row, entries, known) } : {}),
+    };
+}
+
+// Yazılanları alır (ilk gönderilen geçerli). Dönen kelimeler henüz bilinmiyor: istek cevaplandıktan
+// sonra lookupWords ile sözlüğe sorulur.
+export async function submitWords(deviceId: string, roundId: string, raw: Words): Promise<Words> {
+    const { session, round } = await rows();
+    if (!session || !round || round.id !== roundId || round.kind !== "words" || round.status !== "running") {
+        throw new GameError("Bu soru bitti.");
+    }
+    const now = await gameNow();
+    if (now < ms(round.starts_at)) throw new GameError("Soru daha başlamadı.");
+    if (now > closesOf(round) + WORDS_GRACE_MS) throw new GameError("Bu soru bitti.");
+
+    const words: Words = {};
+    for (const c of WORD_CATEGORIES) {
+        const text = cleanName(raw[c] ?? "").slice(0, WORD_MAX);
+        if (text) words[c] = text;
+    }
+    const playerId = await joinedPlayer(session.id, deviceId);
+    const { error } = await db.from("game_entries").insert({
+        round_id: roundId,
+        device_id: deviceId,
+        player_id: playerId,
+        words,
+        answered_at: new Date(now).toISOString(),
+    });
+    if (error?.code === "23505") return {}; // zaten gönderdi
+    if (error) throw error;
+    await endIfAllAnswered(roundId, session.id, WORDS_REVIEW_MS);
+
+    const letter = round.data.letter ?? "";
+    return Object.fromEntries(Object.entries(words).filter(([c, t]) => needsLookup(c as WordCategory, t, letter)));
+}
+
+// Listede olmayan kelimeleri TDK'ya sorar, sonucu saklar. Aynı kelimeyi aynı anda birkaç kişi
+// yazdıysa satırı ilk açan sorar. Sözlük cevap vermezse kelime gruba sorulur.
+export async function lookupWords(words: Words): Promise<void> {
+    await Promise.all(
+        Object.entries(words).map(async ([c, text]) => {
+            const category = c as WordCategory;
+            const word = wordKey(text);
+            const claim = await db.from("game_words").insert({ category, word, source: "bekliyor" });
+            if (claim.error) {
+                if (claim.error.code !== "23505") throw claim.error;
+                // Daha önce sorulmuş; sadece yarım kalan ya da hata alan yeniden denenir
+                const { data, error } = await db
+                    .from("game_words")
+                    .update({ source: "bekliyor", updated_at: new Date().toISOString() })
+                    .eq("category", category)
+                    .eq("word", word)
+                    .in("source", ["hata", "bekliyor"])
+                    .lt("updated_at", new Date(Date.now() - 20_000).toISOString())
+                    .select("word");
+                if (error) throw error;
+                if (!data?.length) return;
+            }
+            const r = await lookupTdk(text);
+            const right = category === "hayvan" ? r?.animal : r?.plant;
+            const other = category === "hayvan" ? r?.plant : r?.animal;
+            const { error } = await db
+                .from("game_words")
+                .update({
+                    source: r ? "tdk" : "hata",
+                    found: r?.found ?? null,
+                    ok: category === "isim" ? null : right ? true : other ? false : null,
+                    updated_at: new Date().toISOString(),
+                })
+                .eq("category", category)
+                .eq("word", word)
+                // Bu arada grup karar verdiyse onunki kalır
+                .eq("source", "bekliyor");
+            if (error) throw error;
+        })
+    );
+}
+
+// Dashboard: bir kelimeye olur / olmaz. Karar saklanır, sonraki turlarda da geçerli.
+export async function decideWord(category: WordCategory, word: string, ok: boolean): Promise<void> {
+    const r = await rows(true);
+    if (r.round?.kind !== "words" || r.round.status !== "running") throw new GameError("Tur bitti, karar değişmez.");
+    const { error } = await db
+        .from("game_words")
+        .upsert({ category, word: wordKey(word), ok, source: "grup", updated_at: new Date().toISOString() });
+    if (error) throw error;
+}
+
+// Dashboard: cevaplara bakma süresini beklemeden sonucu açıkla
+export async function announceWords(): Promise<void> {
+    const r = await rows(true);
+    const now = await gameNow();
+    if (r.round?.kind !== "words" || r.round.status !== "running") return;
+    if (now < closesOf(r.round) + WORDS_GRACE_MS) throw new GameError("Son cevaplar geliyor, birkaç saniye bekle.");
+    // Süresi dolmuş say. ends_at veritabanında değişmez: yazma süresi ondan hesaplanıyor
+    await settle({ ...r.round, ends_at: new Date(now - 60_000).toISOString() });
+}
+
 function toRound(
     row: RoundRow,
     entries: EntryRow[],
     players: GamePlayer[],
     now: number,
-    reveal: boolean
+    reveal: boolean,
+    known: WordRow[]
 ): GameRound {
     const byId = new Map(players.map((p) => [p.id, p]));
     const d = row.data;
@@ -459,6 +683,7 @@ function toRound(
     }
     if (isMatch(row.kind)) round[row.kind] = toMatch(row, entries, now, reveal);
     if (row.kind === "tug") round.tug = toTug(d, entries);
+    if (row.kind === "words") round.words = toWords(row, entries, known, reveal);
     if (row.kind === "ten") {
         round.ten = { answered: entries.filter((e) => typeof e.guess === "number").length };
         // Kimin kaçta bastığı bitince görünür (dashboard hemen görür)
@@ -483,13 +708,16 @@ export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } =
         playersOf(r.session.id),
         round && round.kind !== "wheel" ? entriesOf(round.id, round.kind) : Promise.resolve([] as EntryRow[]),
     ]);
+    // Kararlar sadece dashboard'a, tur sürerken gider (bitince tura yazılıdır)
+    const known =
+        opts.reveal && round?.kind === "words" && round.status === "running" ? await wordRows(entries) : [];
     const pub = players.map((p) => ({ id: p.player_id, name: p.name, color: p.color }));
     const now = await gameNow();
     return {
         now,
         prizeOn: r.prizeOn,
         session: { id: r.session.id, players: pub },
-        round: round ? toRound(round, entries, pub, now, !!opts.reveal) : null,
+        round: round ? toRound(round, entries, pub, now, !!opts.reveal, known) : null,
     };
 }
 
@@ -609,6 +837,17 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
         data = { red: order.filter((_, i) => i % 2 === 0), blue: order.filter((_, i) => i % 2 === 1) };
         startsAt = now + COUNTDOWN_MS;
         endsAt = startsAt + TUG_MS;
+    } else if (kind === "words") {
+        // Yazılanların sütunu yoksa SQL çalıştırılmamış
+        const probe = await db.from("game_entries").select("words").limit(1);
+        const probe2 = await db.from("game_words").select("word").limit(1);
+        if (probe.error || probe2.error) {
+            const e = probe.error ?? probe2.error;
+            throw e?.code === "42703" || isGameTableMissing(e) ? new GameError(NEED_WORDS_SQL) : e;
+        }
+        data = { letter: await pickLetter(r.session.id) };
+        startsAt = now + COUNTDOWN_MS;
+        endsAt = startsAt + WORDS_WRITE_MS + WORDS_REVIEW_MS;
     } else if (kind === "ten") {
         data = { value: TEN_TARGET_MS };
         startsAt = now + COUNTDOWN_MS;
@@ -651,6 +890,22 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
 }
 
 export const NEED_NEW_SQL = "Bu oyun için supabase/oyunlar.sql'i Supabase'de bir kez daha çalıştır.";
+
+const NEED_WORDS_SQL = "İsim Şehir için supabase/isim-sehir.sql'i Supabase'de bir kez çalıştır.";
+
+// Bu oturumda gelmemiş rastgele harf (hepsi geldiyse baştan)
+async function pickLetter(sessionId: string): Promise<string> {
+    const { data, error } = await db
+        .from("game_rounds")
+        .select("data")
+        .eq("session_id", sessionId)
+        .eq("kind", "words")
+        .neq("status", "cancelled");
+    if (error) throw error;
+    const used = new Set((data ?? []).map((x) => (x.data as RoundData).letter));
+    const fresh = WORD_LETTERS.filter((l) => !used.has(l));
+    return shuffle(fresh.length ? fresh : WORD_LETTERS)[0];
+}
 
 // Bu oturumda sorulmamışlardan rastgele n soru (yetmezse sorulmuşlardan tamamlanır).
 // "always" işaretli bilgi sorusu bu oturumda sorulmadıysa maçın sonuna kesin girer.
@@ -828,19 +1083,12 @@ async function submitAnswer(
         }
     }
 
-    const { data: player, error: e1 } = await db
-        .from("game_players")
-        .select("player_id")
-        .eq("session_id", session.id)
-        .eq("device_id", deviceId)
-        .maybeSingle();
-    if (e1) throw e1;
-    if (!player) throw new GameError("Önce oyuna katıl.");
+    const playerId = await joinedPlayer(session.id, deviceId);
 
     const { error } = await db.from("game_entries").insert({
         round_id: roundId,
         device_id: deviceId,
-        player_id: player.player_id,
+        player_id: playerId,
         ...answer,
         ...(isMatch(kind) ? { step } : {}),
         answered_at: new Date(now).toISOString(),
@@ -850,14 +1098,31 @@ async function submitAnswer(
 
     // Herkes cevapladıysa beklemeden bitir (maçta sadece son soruda; aradaki sorular sabit sürede)
     if (isMatch(kind) && step !== steps - 1) return;
+    await endIfAllAnswered(roundId, session.id, 0, isMatch(kind) ? step : undefined);
+}
+
+async function joinedPlayer(sessionId: string, deviceId: string): Promise<string> {
+    const { data, error } = await db
+        .from("game_players")
+        .select("player_id")
+        .eq("session_id", sessionId)
+        .eq("device_id", deviceId)
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new GameError("Önce oyuna katıl.");
+    return data.player_id;
+}
+
+// extraMs: cevaplardan sonra turun daha ne kadar süreceği (İsim Şehir'de grubun bakma süresi)
+async function endIfAllAnswered(roundId: string, sessionId: string, extraMs: number, step?: number) {
     let answeredQ = db.from("game_entries").select("device_id", { count: "exact", head: true }).eq("round_id", roundId);
-    if (isMatch(kind)) answeredQ = answeredQ.eq("step", step);
+    if (step !== undefined) answeredQ = answeredQ.eq("step", step);
     const [answered, joined] = await Promise.all([
         answeredQ,
-        db.from("game_players").select("device_id", { count: "exact", head: true }).eq("session_id", session.id),
+        db.from("game_players").select("device_id", { count: "exact", head: true }).eq("session_id", sessionId),
     ]);
     if ((answered.count ?? 0) >= (joined.count ?? Infinity)) {
-        const endSoon = new Date((await gameNow()) + 800).toISOString();
+        const endSoon = new Date((await gameNow()) + 800 + extraMs).toISOString();
         await db.from("game_rounds").update({ ends_at: endSoon }).eq("id", roundId).gt("ends_at", endSoon);
         clearGameCache();
         // Telefonlar bitiş anını bilip o an sorar; yeni bitiş anını öğrensinler

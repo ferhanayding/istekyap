@@ -22,6 +22,7 @@ import {
     type GamePlayer,
     type GameState,
     type Match,
+    type WordCategory,
 } from "@/lib/game-types";
 import { INSTA_AS_OF, type InstaCategory } from "@/lib/game-insta";
 import { useToast } from "../Toast";
@@ -35,6 +36,7 @@ const KIND_LABEL: Record<GameKind, string> = {
     closest: "📏 Kim daha yakın",
     ten: "⏱️ Tam 10 saniye",
     tug: "💪 Halat çekme",
+    words: "✍️ İsim Şehir",
 };
 
 // Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
@@ -94,6 +96,15 @@ const QUESTION_GAMES: GameCard[] = [
         about: "Cevabı sayı olan sorular, örneğin “Filler kaç ay hamile kalır?”. En yakın 3 tahmin 3, 2, 1 puan alır.",
     },
 ];
+const WORD_GAMES: GameCard[] = [
+    {
+        id: "words",
+        emoji: "✍️",
+        name: "İsim Şehir",
+        about: "Herkese aynı harf düşer: 40 saniyede isim, şehir, hayvan ve bitki Türkçe yazılır. Kimsenin yazmadığı cevap 10, aynı olan 5 puan. Sonra belli olmayan kelimeler buraya düşer, olur ya da olmaz dersin (en fazla 30 saniye).",
+    },
+];
+const WORD_LABEL: Record<WordCategory, string> = { isim: "İsim", sehir: "Şehir", hayvan: "Hayvan", bitki: "Bitki" };
 const INSTA_LABEL: Record<InstaCategory, string> = {
     erkek: "Futbolcular",
     kadin: "Kadınlar",
@@ -177,6 +188,9 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                 toast.error(data?.error ?? "İşlem yapılamadı.");
             }
             await load();
+        } catch {
+            toast.error("Bağlantı kesildi. Tekrar dene.");
+            await load();
         } finally {
             setBusy(false);
         }
@@ -209,9 +223,13 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                 : matchPhase(Math.max(now, 1), startsAt, match.answerMs, match.total).index
             : 0;
     const step = match?.steps[stepIndex];
+    const words = round?.words;
+    const closesAt = words ? Date.parse(words.closesAt) : 0;
+    const reviewing = running && !!words && now >= closesAt;
+    const asks = words?.review?.filter((w) => w.ask).length ?? 0;
     const tug = round?.tug ? tugScore(round.tug) : null;
 
-    const game = [...MOVE_GAMES, ...QUESTION_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
+    const game = [...MOVE_GAMES, ...QUESTION_GAMES, ...WORD_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
     const hasQuestions = QUESTION_GAMES.some((g) => g.id === picked);
     const needPlayers = picked === "tug" || picked === "majority" ? 2 : 1;
     const ready = players.length >= needPlayers;
@@ -321,7 +339,9 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                         ? "Bitti"
                                         : counting
                                           ? `Başlıyor: ${Math.max(1, Math.ceil((startsAt - now) / 1000))}`
-                                          : `Kalan ${Math.max(0, Math.ceil((endsAt - now) / 1000))} sn`}
+                                          : words && !reviewing
+                                            ? `Yazıyorlar: ${Math.max(0, Math.ceil((closesAt - now) / 1000))} sn`
+                                            : `Kalan ${Math.max(0, Math.ceil((endsAt - now) / 1000))} sn`}
                                 </span>
                             </p>
 
@@ -356,6 +376,92 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                         </li>
                                     ))}
                                 </ol>
+                            )}
+
+                            {words && (
+                                <div className="mt-2 text-sm">
+                                    <p>
+                                        Harf: <span className="text-lg font-extrabold text-accent">{words.letter}</span>
+                                        <span className="text-xs text-muted"> · {words.answered} kişi gönderdi</span>
+                                    </p>
+                                    {reviewing && (
+                                        <button
+                                            type="button"
+                                            disabled={busy || now < closesAt + 4_500}
+                                            onClick={() => void act({ action: "announce" })}
+                                            className={`${btn} mt-2 w-full bg-accent text-on-accent`}
+                                        >
+                                            🏁 Sonucu açıkla
+                                        </button>
+                                    )}
+                                    {!!words.review?.length && (
+                                        <>
+                                            <p className="mt-2 text-xs text-muted">
+                                                {asks > 0
+                                                    ? `${asks} kelime sana soruluyor. Dokunmazsan işaretli olan geçerli.`
+                                                    : "Sorulan kelime yok. İstersen yine de değiştirebilirsin."}
+                                            </p>
+                                            <ul className="mt-1.5 max-h-80 space-y-1 overflow-y-auto">
+                                                {words.review.map((w) => (
+                                                    <li
+                                                        key={`${w.category}:${w.word}`}
+                                                        className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${w.ask ? "bg-accent/15" : "bg-page"}`}
+                                                    >
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block truncate font-extrabold">
+                                                                {w.text}
+                                                                {w.count > 1 && <span className="text-muted"> ×{w.count}</span>}
+                                                            </span>
+                                                            <span className="block truncate text-[11px] text-muted">
+                                                                {WORD_LABEL[w.category]} · {w.why}
+                                                            </span>
+                                                        </span>
+                                                        {w.fixed ? (
+                                                            <span className="shrink-0 text-xs font-bold text-danger">Olmaz</span>
+                                                        ) : (
+                                                            [true, false].map((ok) => (
+                                                                <button
+                                                                    key={String(ok)}
+                                                                    type="button"
+                                                                    disabled={busy}
+                                                                    aria-pressed={w.ok === ok}
+                                                                    onClick={() =>
+                                                                        void act({ action: "word", category: w.category, word: w.word, ok })
+                                                                    }
+                                                                    className={`h-9 shrink-0 rounded-full px-3 text-xs font-extrabold transition active:scale-95 ${
+                                                                        w.ok !== ok
+                                                                            ? "bg-raised text-muted"
+                                                                            : ok
+                                                                              ? "bg-accent text-on-accent"
+                                                                              : "bg-danger/20 text-danger"
+                                                                    }`}
+                                                                >
+                                                                    {ok ? "Olur" : "Olmaz"}
+                                                                </button>
+                                                            ))
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </>
+                                    )}
+                                    {words.board && (
+                                        <ol className="mt-2 space-y-0.5 text-xs">
+                                            {words.board.slice(0, 5).map((s, i) => (
+                                                <li key={s.id} className="flex items-center gap-2">
+                                                    <span className="w-5 text-right font-extrabold text-faint">{i + 1}.</span>
+                                                    {name(byId.get(s.id))}
+                                                    <span className="ml-auto tabular-nums text-muted">{s.points} puan</span>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                    {!!words.rejected?.length && (
+                                        <p className="mt-2 text-xs text-muted [overflow-wrap:anywhere]">
+                                            Olmayanlar: {words.rejected.join(" · ")}
+                                        </p>
+                                    )}
+                                </div>
                             )}
 
                             {round.race && !round.winner && (
@@ -436,6 +542,8 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                 <div className="mt-1 grid grid-cols-4 gap-1.5">{MOVE_GAMES.map(gameTile)}</div>
                                 <p className="mt-3 text-[11px] font-bold text-muted">Sorulu oyunlar</p>
                                 <div className="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-1.5">{QUESTION_GAMES.map(gameTile)}</div>
+                                <p className="mt-3 text-[11px] font-bold text-muted">Kelime oyunu</p>
+                                <div className="mt-1 grid grid-cols-1 gap-1.5">{WORD_GAMES.map(gameTile)}</div>
                             </div>
 
                             <div className="mt-3 rounded-xl bg-raised p-3">

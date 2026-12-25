@@ -307,6 +307,36 @@ export const DICT = {
         en: "Type it once and we'll remember it for the games.",
         az: "Bir dəfə yaz, yadda saxlayaq. Oyun açılanda adın hazır olsun.",
     },
+    "İsim Şehir": { en: "Name, City, Animal, Plant", az: "Ad, şəhər" },
+    İsim: { en: "Name", az: "Ad" },
+    Şehir: { en: "City", az: "Şəhər" },
+    Hayvan: { en: "Animal", az: "Heyvan" },
+    Bitki: { en: "Plant", az: "Bitki" },
+    "Çıkan harfle başlayan bir isim, şehir, hayvan ve bitki yaz.": {
+        en: "Write a name, city, animal and plant starting with the letter.",
+        az: "Çıxan hərflə başlayan ad, şəhər, heyvan və bitki yaz.",
+    },
+    "Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler ayrı sayılır.": {
+        en: "Answers must be in Turkish. Letters like I and İ, O and Ö count as different.",
+        az: "Cavablar türkcə olmalıdır. I ilə İ, O ilə Ö kimi hərflər ayrı sayılır.",
+    },
+    "Türkçe yaz.": { en: "Write in Turkish.", az: "Türkcə yaz." },
+    "Kimsenin yazmadığı cevap 10, başkasıyla aynı olan 5 puan.": {
+        en: "10 points if nobody else wrote it, 5 if someone did.",
+        az: "Heç kimin yazmadığı cavab 10, eyni olan 5 xal.",
+    },
+    "Bitirdim, gönder": { en: "Done, send", az: "Bitirdim, göndər" },
+    "Süre bitince yazdıkların kendiliğinden gider.": {
+        en: "When time is up, what you wrote is sent automatically.",
+        az: "Vaxt bitəndə yazdıqların özü göndərilir.",
+    },
+    "Gönderdin! 🤞 Diğerleri bekleniyor.": {
+        en: "Sent! 🤞 Waiting for the others.",
+        az: "Göndərdin! 🤞 Digərləri gözlənilir.",
+    },
+    "Grup cevaplara bakıyor… 👀": { en: "The band is checking the answers… 👀", az: "Qrup cavablara baxır… 👀" },
+    "{n} kişi gönderdi": { en: ["{n} person sent", "{n} people sent"], az: "{n} nəfər göndərdi" },
+    "Bunlar olmadı 😂": { en: "These didn't count 😂", az: "Bunlar olmadı 😂" },
     "Rastgele isim": { en: "Random name", az: "Təsadüfi ad" },
     "Yazmazsan bu komik isimle oynarsın.": {
         en: "Leave it and you'll play with this funny name.",

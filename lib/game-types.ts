@@ -38,12 +38,20 @@ export const TUG_MS = 15_000;
 export const TUG_MAX_PPS = 7;
 export const TUG_SPREAD = 12;
 export const TUG_COLORS = { red: "#f27a64", blue: "#6aa8ff" } as const;
+/** İsim Şehir: yazma süresi, grubun cevaplara baktığı en uzun süre, benzersiz ve aynı cevabın puanı */
+export const WORDS_WRITE_MS = 40_000;
+export const WORDS_REVIEW_MS = 30_000;
+export const WORDS_POINTS = { unique: 10, shared: 5 } as const;
+export const WORD_MAX = 24;
+export const WORD_CATEGORIES = ["isim", "sehir", "hayvan", "bitki"] as const;
+export type WordCategory = (typeof WORD_CATEGORIES)[number];
+export type Words = Partial<Record<WordCategory, string>>;
 /** Şans çarkı: dönmeye başlamadan bekleme ve dönme süresi */
 export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
 /** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
-export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "tug"] as const;
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "tug", "words"] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
 export type TugTeam = "red" | "blue";
 
@@ -70,6 +78,7 @@ export type GameRound = {
     closest?: Match;
     /** Halat çekme: takımlar (oyuncu kimlikleri) ve herkesin çekiş sayısı */
     tug?: { red: string[]; blue: string[]; pulls: Record<string, number> };
+    words?: WordsRound;
     /** Tam 10 saniye: guess = basılan an (ms, başlangıçtan), diff = 10 sn'ye uzaklık */
     ten?: {
         answered: number;
@@ -77,6 +86,34 @@ export type GameRound = {
         top?: GuessResult[];
         worst?: GuessResult;
     };
+};
+
+/** İsim Şehir. Yazılanlar ve puanlar sadece tur bitince herkese gider. */
+export type WordsRound = {
+    letter: string;
+    /** Yazma bu anda biter; sonra round.endsAt'e kadar grup cevaplara bakar */
+    closesAt: string;
+    answered: number;
+    board?: Standing[];
+    /** Oyuncu → kutu → yazılan ve puanı (küfürlü cevap boş gelir) */
+    answers?: Record<string, Partial<Record<WordCategory, { text: string; points: number }>>>;
+    /** Kabul edilmeyen cevaplar (eğlencesine) */
+    rejected?: string[];
+    /** Sadece dashboard: bütün farklı cevaplar, sorulacaklar başta */
+    review?: WordReview[];
+};
+export type WordReview = {
+    category: WordCategory;
+    /** Kararı gönderirken kullanılan anahtar */
+    word: string;
+    text: string;
+    count: number;
+    /** Grubun karar vermesi bekleniyor; dokunulmazsa ok geçerli */
+    ask: boolean;
+    ok: boolean;
+    /** Kesin yanlış: değiştirilemez */
+    fixed?: boolean;
+    why: string;
 };
 
 /** Bir tahmin: fark doğru sayıya uzaklık, ms başlangıçtan beri geçen süre */

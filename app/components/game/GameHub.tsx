@@ -12,6 +12,7 @@ import WheelView from "./WheelView";
 import MatchView from "./MatchView";
 import TenView from "./TenView";
 import TugView from "./TugView";
+import WordsView from "./WordsView";
 import { PlayerName } from "./shared";
 
 // "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
@@ -67,6 +68,8 @@ function nextMoment(round: GameRound, serverNow: number): number | null {
             moments.push(stepCloses(starts, i, match.answerMs) + 800);
         }
     }
+    // İsim Şehir: yazma bitince herkesin cevabı gelsin
+    if (round.words) moments.push(Date.parse(round.words.closesAt) + 1_500);
     moments.push(Date.parse(round.endsAt) + (round.kind === "race" || round.kind === "tug" ? 1700 : 700));
     return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
 }
@@ -239,6 +242,8 @@ export default function GameHub() {
                   ? t("Tam 10 saniye")
                   : k === "tug"
                     ? t("Halat çekme")
+                    : k === "words"
+                    ? t("İsim Şehir")
                     : round?.quiz?.majority ? t("Çoğunluk Ne Dedi?") : t("Soru");
 
     return (
@@ -364,6 +369,17 @@ export default function GameHub() {
                     )}
                     {round.kind === "ten" && (
                         <TenView
+                            key={round.id}
+                            round={round}
+                            players={session.players}
+                            me={joined}
+                            offset={clock.offset}
+                            onClock={onClock}
+                            onClose={closeRound}
+                        />
+                    )}
+                    {round.kind === "words" && (
+                        <WordsView
                             key={round.id}
                             round={round}
                             players={session.players}

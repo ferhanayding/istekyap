@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
     GameError,
+    announceWords,
     cancelRound,
     closeSession,
+    decideWord,
     getGameState,
     isGameTableMissing,
     openSession,
@@ -12,7 +14,7 @@ import {
 } from "@/lib/game";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
-import { GAME_KINDS, MATCH_SIZES } from "@/lib/game-types";
+import { GAME_KINDS, MATCH_SIZES, WORD_CATEGORIES, WORD_MAX } from "@/lib/game-types";
 import { INSTA_CATEGORIES } from "@/lib/game-insta";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -74,6 +76,22 @@ export async function POST(req: NextRequest) {
                     INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined,
                     body.majority === true
                 );
+                break;
+            // İsim Şehir: kelimeye olur / olmaz, sonucu açıkla
+            case "word":
+                if (
+                    !WORD_CATEGORIES.includes(body.category) ||
+                    typeof body.word !== "string" ||
+                    !body.word ||
+                    body.word.length > WORD_MAX ||
+                    typeof body.ok !== "boolean"
+                ) {
+                    return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
+                }
+                await decideWord(body.category, body.word, body.ok);
+                break;
+            case "announce":
+                await announceWords();
                 break;
             case "cancel":
                 await cancelRound();

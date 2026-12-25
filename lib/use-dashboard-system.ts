@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLive } from "@/lib/live-client";
 export type SystemState = {
@@ -45,7 +45,11 @@ export function useDashboardSystem() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const router = useRouter();
+    // Bir işlem sürerken ya da bitmeden önce yola çıkan okuma eski durumu getirir ("Geceyi başlat"tan
+    // sonra panel geceyi yine kapalı sanırdı): böyle cevaplar atlanır
+    const version = useRef(0);
     const load = useCallback(async () => {
+        const startedAt = version.current;
         try {
             const res = await fetch("/api/dashboard/system", { cache: "no-store" });
             if (res.status === 401) {
@@ -56,6 +60,7 @@ export function useDashboardSystem() {
             if (!res.ok || typeof data !== "object" || data === null) {
                 throw new Error();
             }
+            if (startedAt !== version.current) return;
             setState(data as SystemState);
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
@@ -76,6 +81,7 @@ export function useDashboardSystem() {
     }, [load, live]);
 
     const act = useCallback(async (body: SystemAction): Promise<boolean> => {
+        version.current++;
         setBusy(true);
         setError(null);
         try {
@@ -99,6 +105,7 @@ export function useDashboardSystem() {
             setError("İşlem yapılamadı.");
             return false;
         } finally {
+            version.current++;
             setBusy(false);
         }
     }, [router]);
