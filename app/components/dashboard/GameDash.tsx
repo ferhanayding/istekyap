@@ -88,7 +88,7 @@ const QUESTION_GAMES: GameCard[] = [
         id: "insta",
         emoji: "📸",
         name: "Instagram",
-        about: "“En çok takipçisi kimin?” 4 ünlüden biri seçilir (futbolcular ya da ünlü kadınlar). Her doğru 1 puan.",
+        about: "“Kimin takipçisi daha çok?” 2 ünlüden biri seçilir (futbolcular ya da ünlü kadınlar). Her doğru 1 puan.",
     },
     {
         id: "closest",

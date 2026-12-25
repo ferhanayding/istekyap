@@ -131,6 +131,17 @@ const NO_PLAYING = {
     now_playing_since: null,
 };
 
+// Veritabanı bir an takılırsa bir kez daha dener: gece açıldığı hâlde "İşlem yapılamadı" yazmasın
+async function twice(step: () => Promise<unknown>) {
+    try {
+        await step();
+    } catch (e) {
+        console.error(e);
+        await new Promise((r) => setTimeout(r, 400));
+        await step();
+    }
+}
+
 // gece-baslangici.sql çalıştırılmadıysa sütun yoktur: buton yine çalışsın
 async function markNight(at: string) {
     const { error } = await supabaseAdmin
@@ -321,17 +332,21 @@ export async function POST(req: NextRequest) {
                 // silinir. Bitir'e basıldıysa liste zaten boştur; bitişten sonra elle açılıp
                 // gelen istekler bu geceye sayılır, arşivlenmez.
                 const cutoff = current.nightEndedAt ?? now;
-                const steps = await Promise.all([
-                    supabaseAdmin
-                        .from("requests")
-                        .update({ archived_at: now })
-                        .is("archived_at", null)
-                        .lte("created_at", cutoff),
-                    supabaseAdmin.rpc("archive_votes"),
-                    clearPlayedTonight().then(() => ({ error: null })),
+                await Promise.all([
+                    twice(async () => {
+                        const { error } = await supabaseAdmin
+                            .from("requests")
+                            .update({ archived_at: now })
+                            .is("archived_at", null)
+                            .lte("created_at", cutoff);
+                        if (error) throw error;
+                    }),
+                    twice(async () => {
+                        const { error } = await supabaseAdmin.rpc("archive_votes");
+                        if (error) throw error;
+                    }),
+                    twice(clearPlayedTonight),
                 ]);
-                const failed = steps.find((r) => r.error);
-                if (failed?.error) throw failed.error;
                 clearVoteTotalsCache();
                 // Sahneden önce playlist Spotify'dan bir kez tazelenir (sahne içinde değişmez),
                 // sözü henüz saklanmamış şarkılar da arkadan alınır. Gece başlatma bunları beklemez;

@@ -1,4 +1,4 @@
-// Instagram takipçi oyunu: "En çok Instagram takipçisi kimin?" Dört ünlü çıkar, en çok takipçisi
+// Instagram takipçi oyunu: "Kimin takipçisi daha çok?" İki ünlü çıkar, daha çok takipçisi
 // olanı bilen puan alır; cevapla birlikte herkesin takipçi sayısı görünür.
 // Kategoriler: erkek (futbolcular), kadın (ünlü kadınlar), karışık (ikisi birden).
 //
@@ -75,7 +75,9 @@ export const CELEBS: Celeb[] = [
 
 /** Birincinin ikinciye en az bu kadar katı olmalı (veri eskise de cevap değişmesin) */
 const MIN_LEAD = 1.25;
-const OPTIONS = 4;
+/** En fazla bu kadar katı: "Ronaldo mu, Yunus Akgün mü" gibi bedava soru çıkmasın */
+const MAX_LEAD = 5;
+const OPTIONS = 2;
 
 const millions = (m: number) =>
     `${m.toLocaleString("tr-TR", { maximumFractionDigits: m >= 100 ? 0 : 1 })} milyon takipçi`;
@@ -92,23 +94,27 @@ function shuffle<T>(list: T[]): T[] {
 export type InstaQuestion = { question: string; options: string[]; answer: number; notes: string[] };
 
 /**
- * Kategoriden n soru. Her soruda dört ünlü, en çok takipçisi olan açık farkla önde;
- * bir maçta aynı kişi iki kez doğru cevap olmaz.
+ * Kategoriden n soru. Her soruda iki ünlü, biri açık farkla önde. Bir maçta aynı kişi iki kez
+ * doğru cevap olmaz; liste yettikçe iki kez de çıkmaz.
  */
 export function instaQuestions(category: InstaCategory, n: number): InstaQuestion[] {
     const pool = category === "karisik" ? CELEBS : CELEBS.filter((c) => c.group === category);
     const usedAnswers = new Set<string>();
+    const seen = new Set<string>();
     const out: InstaQuestion[] = [];
-    for (let tries = 0; out.length < n && tries < 500; tries++) {
+    for (let tries = 0; out.length < n && tries < 1500; tries++) {
         const pick = shuffle(pool).slice(0, OPTIONS);
         // Karışıkta en az bir futbolcu, bir kadın
         if (category === "karisik" && new Set(pick.map((c) => c.group)).size < 2) continue;
         const sorted = [...pick].sort((a, b) => b.m - a.m);
-        if (sorted[0].m < sorted[1].m * MIN_LEAD) continue;
+        const lead = sorted[0].m / sorted[1].m;
+        if (lead < MIN_LEAD || lead > MAX_LEAD) continue;
+        if (tries < 250 && pick.some((c) => seen.has(c.name))) continue;
         if (usedAnswers.has(sorted[0].name)) continue;
         usedAnswers.add(sorted[0].name);
+        pick.forEach((c) => seen.add(c.name));
         out.push({
-            question: "Instagram'da en çok takipçisi kimin?",
+            question: "Instagram'da kimin takipçisi daha çok?",
             options: pick.map((c) => c.name),
             answer: pick.indexOf(sorted[0]),
             notes: pick.map((c) => millions(c.m)),
