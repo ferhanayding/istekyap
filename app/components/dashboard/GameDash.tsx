@@ -22,6 +22,7 @@ import {
     type GamePlayer,
     type GameState,
     type Match,
+    type Standing,
     type WordCategory,
 } from "@/lib/game-types";
 import { INSTA_AS_OF, type InstaCategory } from "@/lib/game-insta";
@@ -120,6 +121,15 @@ function matchTime(count: number, answerMs: number): string {
 }
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
+
+/** İsim Şehir: birincinin ikinciye farkı (puan, eşitse kaç saniye önce gönderdiği) */
+function wordsLead([first, second]: Standing[]): string | null {
+    if (!first || !second) return null;
+    if (first.points !== second.points) return `${first.points - second.points} puan farkla kazandı`;
+    const gap = first.spare - second.spare;
+    if (gap <= 0) return "Puan da süre de eşit";
+    return `Puanlar eşit, ${(gap / 1000).toFixed(2).replace(".", ",")} sn önce gönderdiği için kazandı`;
+}
 
 // Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
@@ -227,6 +237,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     const closesAt = words ? Date.parse(words.closesAt) : 0;
     const reviewing = running && !!words && now >= closesAt;
     const asks = words?.review?.filter((w) => w.ask).length ?? 0;
+    const lead = words?.board ? wordsLead(words.board) : null;
     const tug = round?.tug ? tugScore(round.tug) : null;
 
     const game = [...MOVE_GAMES, ...QUESTION_GAMES, ...WORD_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
@@ -505,6 +516,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                             {round.winner && (
                                 <p className="mt-3 rounded-lg bg-accent/15 p-3 text-center text-lg">
                                     🏆 Kazanan: {name(round.winner)}
+                                    {lead && <span className="mt-1 block text-xs font-bold text-muted">{lead}</span>}
                                 </p>
                             )}
                             {round.status === "finished" && !round.winner && (

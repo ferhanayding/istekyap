@@ -175,7 +175,7 @@ export type Verdict = {
     /** ask: grup karar versin; dokunmazsa ok alanı geçerli olur */
     ask: boolean;
     ok: boolean;
-    /** Kesin yanlış (harf, saçma, küfür): grup da değiştiremez */
+    /** Kesin yanlış (harf, küfür): grup da değiştiremez */
     fixed?: boolean;
     /** Dashboard'da görünen kısa sebep */
     why: string;
@@ -193,9 +193,9 @@ export function quickVerdict(category: WordCategory, text: string, letter: strin
 
     if (key[0] !== wordKey(letter)) return never("harf yanlış");
     if (known(category, key)) return yes("listede");
-    // Rakam, "aaaddd" gibi üç aynı harf, sesli harf yok, yan yana dört sessiz harf
+    // Sorulmaz ama grup isterse kabul eder ("naarrr"). Rakam, "aaaddd" gibi üç aynı harf, sesli harf yok, yan yana dört sessiz harf
     const nonsense = /\p{N}|(.)\1\1|[^aeiou ]{4}/u;
-    if (key.length < 2 || nonsense.test(key) || !/[aeiou]/.test(key)) return never("saçma");
+    if (key.length < 2 || nonsense.test(key) || !/[aeiou]/.test(key)) return no("saçma");
     return null;
 }
 
