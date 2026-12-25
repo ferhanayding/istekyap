@@ -7,8 +7,8 @@ import type { WordCategory } from "@/lib/game-types";
 // yine belli değilse dashboard'da "olur / olmaz" diye gruba sorulur.
 // Karşılaştırma harf işaretine bakmaz: "ayse" = "Ayşe", "bakı" = "Bakı".
 
-// Ğ dışında bütün harfler (Ğ ile kelime başlamaz)
-export const WORD_LETTERS = "ABCÇDEFGHIİJKLMNOÖPRSŞTUÜVYZ".split("");
+// C/Ç, I/İ, O/Ö, S/Ş, U/Ü tek harf sayılır: çiftten biri çıkar, ikisiyle başlayan da geçer
+export const WORD_LETTERS = "ABCDEFGHİJKLMNOPRSTUVYZ".split("");
 
 const NAMES = `
 Çağla Çağlar Çağrı Çağan Çağatay Çetin Çiğdem Çiçek Çilem Çelik Çınar Çimen Çisem Çisil Çolpan Çiler Çakır Çiğdəm Çinarə
@@ -148,26 +148,17 @@ export const wordKey = (s: string) =>
         .replace(/\s+/g, " ")
         .trim();
 
-const lower = (s: string) => s.toLocaleLowerCase("tr");
 const spaceless = (key: string) => key.replace(/ /g, "");
-// Kelime → gerçek yazımının baş harfleri. "cam" yazılınca listedeki "çam" bulunur ama Ç ile
-// başladığı bilinir. "deniz anası" = "denizanası" olsun diye anahtarlar boşluksuz.
-function toMap(raw: string, by: RegExp): Map<string, Set<string>> {
-    const map = new Map<string, Set<string>>();
-    for (const w of raw.split(by)) {
-        const key = spaceless(wordKey(w));
-        if (!key) continue;
-        map.set(key, (map.get(key) ?? new Set()).add(lower(w.trim())[0]));
-    }
-    return map;
-}
-export const WORD_LISTS: Record<WordCategory, Map<string, Set<string>>> = {
-    isim: toMap(NAMES, /\s+/),
-    sehir: toMap(CITIES, /[,\n]/),
-    hayvan: toMap(ANIMALS, /[,\n]/),
-    bitki: toMap(PLANTS, /[,\n]/),
+// "deniz anası" = "denizanası" olsun diye anahtarlar boşluksuz
+const toSet = (raw: string, by: RegExp) =>
+    new Set(raw.split(by).map((w) => spaceless(wordKey(w))).filter(Boolean));
+export const WORD_LISTS: Record<WordCategory, Set<string>> = {
+    isim: toSet(NAMES, /\s+/),
+    sehir: toSet(CITIES, /[,\n]/),
+    hayvan: toSet(ANIMALS, /[,\n]/),
+    bitki: toSet(PLANTS, /[,\n]/),
 };
-const known = (c: WordCategory, key: string) => WORD_LISTS[c].get(spaceless(key));
+const known = (c: WordCategory, key: string) => WORD_LISTS[c].has(spaceless(key));
 
 /** Sözlükten ya da gruptan gelen karar (game_words satırı) */
 export type WordRow = {
@@ -200,19 +191,11 @@ export function quickVerdict(category: WordCategory, text: string, letter: strin
     if (!key) return never("boş");
     if (isBlockedComment(text)) return never("küfür");
 
-    // Baş harf aynen tutmalı: I ile İ, C ile Ç, O ile Ö, S ile Ş, U ile Ü ayrı harfler
-    const wanted = lower(letter);
-    const typed = lower(text.replace(/[^\p{L}\p{N}]/gu, "").replace(/[əƏ]/g, "e"))
-        .replace(/â/g, "a").replace(/î/g, "i").replace(/û/g, "u")[0];
-    if (typed !== wanted) return never("harf yanlış");
-    const initials = known(category, key);
-    if (initials?.has(wanted)) return yes("listede");
-
+    if (key[0] !== wordKey(letter)) return never("harf yanlış");
+    if (known(category, key)) return yes("listede");
     // Rakam, "aaaddd" gibi üç aynı harf, sesli harf yok, yan yana dört sessiz harf
     const nonsense = /\p{N}|(.)\1\1|[^aeiou ]{4}/u;
-    if (!initials && (key.length < 2 || nonsense.test(key) || !/[aeiou]/.test(key))) return never("saçma");
-    // "Cam" yazmış ama listede "çam" var: C ile başlayan başka bir kelime de olabilir
-    if (initials) return { ask: true, ok: false, why: `${letter} ile mi başlıyor?` };
+    if (key.length < 2 || nonsense.test(key) || !/[aeiou]/.test(key)) return never("saçma");
     return null;
 }
 

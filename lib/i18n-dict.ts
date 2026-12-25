@@ -316,9 +316,9 @@ export const DICT = {
         en: "Write a name, city, animal and plant starting with the letter.",
         az: "Çıxan hərflə başlayan ad, şəhər, heyvan və bitki yaz.",
     },
-    "Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler ayrı sayılır.": {
-        en: "Answers must be in Turkish. Letters like I and İ, O and Ö count as different.",
-        az: "Cavablar türkcə olmalıdır. I ilə İ, O ilə Ö kimi hərflər ayrı sayılır.",
+    "Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler aynı sayılır.": {
+        en: "Answers must be in Turkish. Letters like I and İ, O and Ö count as the same.",
+        az: "Cavablar türkcə olmalıdır. I ilə İ, O ilə Ö kimi hərflər eyni sayılır.",
     },
     "Türkçe yaz.": { en: "Write in Turkish.", az: "Türkcə yaz." },
     "Kimsenin yazmadığı cevap 10, başkasıyla aynı olan 5 puan.": {

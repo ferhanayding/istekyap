@@ -16,6 +16,8 @@ import { useToast } from "../Toast";
 import { RoundShell, Standings, useServerNow } from "./shared";
 
 const LABEL: Record<WordCategory, MsgKey> = { isim: "İsim", sehir: "Şehir", hayvan: "Hayvan", bitki: "Bitki" };
+// Aynı sayılan harfler birlikte görünür: O çıkınca Ö ile başlayan da geçer
+const PAIR: Record<string, string> = { C: "C/Ç", İ: "I/İ", O: "O/Ö", S: "S/Ş", U: "U/Ü" };
 const EMOJI: Record<WordCategory, string> = { isim: "🙋", sehir: "🏙️", hayvan: "🐾", bitki: "🌿" };
 
 type Draft = { words: Words; sent: boolean };
@@ -163,15 +165,15 @@ export default function WordsView({
                             {t("Çıkan harfle başlayan bir isim, şehir, hayvan ve bitki yaz.")}
                         </p>
                         <p className="mt-2 text-sm font-bold text-ink">
-                            {t("Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler ayrı sayılır.")}
+                            {t("Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler aynı sayılır.")}
                         </p>
                     </div>
                 )}
 
                 {(open || reviewing || finished) && (
                     <div className="flex shrink-0 items-center justify-center gap-3">
-                        <p className="flex size-16 items-center justify-center rounded-2xl bg-accent text-4xl font-extrabold text-on-accent">
-                            {letter}
+                        <p className="flex h-16 min-w-16 shrink-0 items-center justify-center rounded-2xl bg-accent px-3 text-4xl font-extrabold text-on-accent">
+                            {PAIR[letter] ?? letter}
                         </p>
                         {open && (
                             <p className="max-w-52 text-xs text-muted">
@@ -199,8 +201,6 @@ export default function WordsView({
                                     maxLength={WORD_MAX}
                                     autoComplete="off"
                                     autoCorrect="off"
-                                    // Türkçe olmayan klavye baştaki "i"yi "I" yapmasın
-                                    autoCapitalize="none"
                                     spellCheck={false}
                                     enterKeyHint={filled === WORD_CATEGORIES.length ? "send" : "next"}
                                     placeholder={`${letter}…`}
