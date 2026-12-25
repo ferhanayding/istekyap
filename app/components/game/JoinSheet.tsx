@@ -18,20 +18,30 @@ function nameProblem(name: string): MsgKey | null {
 
 // Oyun açılınca herkesin ekranına düşen "Katıl" penceresi; sonra isim değiştirmek için de açılır.
 // İsim yazmayana rastgele komik bir isim hazır gelir (zar ile başkası seçilir).
+// Siteye ilk girişte de (oyun yokken) isim sormak için açılır: o zaman isim sadece telefonda saklanır,
+// oyun açılınca hazır gelir. Pencere açıkken oyun başlarsa yazılan silinmeden "Katıl"a döner.
 export default function JoinSheet({
+    intro,
     current,
+    saved,
     players,
     onClose,
+    onSave,
     onDone,
 }: {
+    /** Açık oyun yok: sadece ismi sor ve hatırla */
+    intro: boolean;
     /** Katıldıysa şimdiki ismi (isim değiştirme) */
     current: string | null;
+    /** Telefonda hatırlanan isim */
+    saved: string | null;
     players: number;
     onClose: () => void;
+    onSave: (name: string) => void;
     onDone: (player: MyPlayer, serverNow: number | null, sentAt: number) => void;
 }) {
     const t = useT();
-    const [name, setName] = useState(() => current ?? randomName());
+    const [name, setName] = useState(() => current ?? saved ?? (intro ? "" : randomName()));
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const sheetRef = useRef<HTMLDivElement>(null);
@@ -52,13 +62,18 @@ export default function JoinSheet({
     async function submit(e: FormEvent) {
         e.preventDefault();
         if (sending) return;
-        const clean = cleanName(name);
+        // Oyuna katılırken boş bırakana komik isim verilir
+        const clean = cleanName(name) || (intro || current ? "" : randomName());
         const bad = nameProblem(clean);
         if (bad) {
             setError(t(bad));
             return;
         }
         setError(null);
+        if (intro) {
+            onSave(clean);
+            return;
+        }
         setSending(true);
         const sentAt = Date.now();
         try {
@@ -101,16 +116,18 @@ export default function JoinSheet({
                     <X size={17} />
                 </button>
 
-                <p className="text-3xl" aria-hidden>🍻</p>
+                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🍻"}</p>
                 <h2 id="oyun-baslik" className="mt-1 pr-10 text-xl font-extrabold tracking-tight">
-                    {GAME_TITLE}
+                    {intro ? t("Hoş geldin! Adın ne?") : GAME_TITLE}
                 </h2>
                 <p className="mt-1 text-sm text-muted">
-                    {current
-                        ? t("İsmini değiştir, herkes bu isimle görecek.")
-                        : t("Oyun başlıyor! Hemen katıl 🎉")}
+                    {intro
+                        ? t("Bir kere yaz, hatırlayalım. Oyun açılınca ismin hazır olsun.")
+                        : current
+                          ? t("İsmini değiştir, herkes bu isimle görecek.")
+                          : t("Oyun başlıyor! Hemen katıl 🎉")}
                 </p>
-                {!current && players > 0 && (
+                {!intro && !current && players > 0 && (
                     <p className="mt-1 text-xs font-bold text-accent">{t("{n} kişi oyunda", { n: players })}</p>
                 )}
 
@@ -143,7 +160,9 @@ export default function JoinSheet({
                             <Dices size={20} />
                         </button>
                     </div>
-                    <p className="mt-1 text-xs text-faint">{t("Yazmazsan bu komik isimle oynarsın.")}</p>
+                    {!intro && !current && !saved && (
+                        <p className="mt-1 text-xs text-faint">{t("Yazmazsan bu komik isimle oynarsın.")}</p>
+                    )}
 
                     {error && (
                         <p role="alert" className="mt-3 rounded-lg bg-danger/15 px-3 py-2 text-sm font-medium text-danger">
@@ -156,7 +175,7 @@ export default function JoinSheet({
                         disabled={sending}
                         className="mt-4 h-12 w-full rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
                     >
-                        {sending ? t("Gönderiliyor…") : current ? t("Kaydet") : t("Katıl")}
+                        {sending ? t("Gönderiliyor…") : intro || current ? t("Kaydet") : t("Katıl")}
                     </button>
                     {!current && (
                         <button

@@ -9,6 +9,7 @@ export type Question = { q: string; a: string; wrong: [string, string, string]; 
 export const QUESTIONS: Question[] = [
     // Kolay ve komik: herkes bilir, şıklar güldürür
     { q: "Trabzon'un en iyi grubu hangisidir?", a: "LƏYSAN", wrong: ["Duman", "Mor ve Ötesi", "Athena"], always: true },
+    { q: "Biranın alkol derecesi genelde kaçtır?", a: "%5", wrong: ["%1", "%10", "%15"] },
     { q: "Bilgisayarın neyi yoktur?", a: "Kedisi", wrong: ["Faresi", "Ekranı", "Klavyesi"] },
     { q: "Hangi fare peynir yemez?", a: "Bilgisayar faresi", wrong: ["Tarla faresi", "Ev faresi", "Jerry"] },
     { q: "Hangisinin dişi vardır ama ısırmaz?", a: "Tarağın", wrong: ["Köpeğin", "Timsahın", "Köpekbalığının"] },

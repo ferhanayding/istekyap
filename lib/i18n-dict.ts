@@ -302,6 +302,11 @@ export const DICT = {
         en: "Change your name; everyone will see this one.",
         az: "Adını dəyiş, hamı bu adı görəcək.",
     },
+    "Hoş geldin! Adın ne?": { en: "Welcome! What's your name?", az: "Xoş gəldin! Adın nədir?" },
+    "Bir kere yaz, hatırlayalım. Oyun açılınca ismin hazır olsun.": {
+        en: "Type it once and we'll remember it for the games.",
+        az: "Bir dəfə yaz, yadda saxlayaq. Oyun açılanda adın hazır olsun.",
+    },
     "Rastgele isim": { en: "Random name", az: "Təsadüfi ad" },
     "Yazmazsan bu komik isimle oynarsın.": {
         en: "Leave it and you'll play with this funny name.",

@@ -20,6 +20,9 @@ import { PlayerName } from "./shared";
 
 const ME_KEY = "istekyap:oyuncu";
 const DISMISS_KEY = "istekyap:oyun-sonra";
+// Ziyaretçinin ismi: ilk girişte bir kere sorulur, siteden çıkınca da telefonda kalır
+const NAME_KEY = "istekyap:isim";
+const NAME_SKIP_KEY = "istekyap:isim-sonra";
 
 function readStored<T>(key: string, ok: (v: unknown) => v is T): T | null {
     if (typeof window === "undefined") return null;
@@ -75,6 +78,11 @@ export default function GameHub() {
     const [me, setMe] = useState<MyPlayer | null>(() => readStored(ME_KEY, isPlayer));
     // "Şimdi değil" denen oturum: pencere bir daha kendiliğinden açılmaz
     const [dismissed, setDismissed] = useState<string | null>(() => readStored(DISMISS_KEY, isString));
+    // Daha önce oynamış olanın ismi zaten belli, ona tekrar sorulmaz
+    const [name, setName] = useState<string | null>(
+        () => readStored(NAME_KEY, isString) ?? readStored(ME_KEY, isPlayer)?.name ?? null
+    );
+    const [nameSkipped, setNameSkipped] = useState(() => readStored(NAME_SKIP_KEY, isString) !== null);
     const [sheet, setSheet] = useState(false);
     const [clock, setClock] = useState({ offset: 0, precise: false });
     const [openRound, setOpenRound] = useState<string | null>(null);
@@ -158,7 +166,33 @@ export default function GameHub() {
 
     const onClock = useCallback((offset: number) => setClock({ offset, precise: true }), []);
 
-    if (!state || !session) return null;
+    function rememberName(n: string) {
+        setName(n);
+        writeStored(NAME_KEY, n);
+    }
+
+    if (!state) return null;
+    if (!session) {
+        if (name || nameSkipped) return null;
+        // key aşağıdakiyle aynı: pencere açıkken oyun başlarsa yazılan isim kaybolmaz
+        return (
+            <>
+                <JoinSheet
+                    key="isim"
+                    intro
+                    current={null}
+                    saved={null}
+                    players={0}
+                    onClose={() => {
+                        setNameSkipped(true);
+                        writeStored(NAME_SKIP_KEY, "1");
+                    }}
+                    onSave={rememberName}
+                    onDone={() => {}}
+                />
+            </>
+        );
+    }
 
     const joined = me?.session === session.id ? me : null;
     // Sunucudaki isim (dashboard'dan ya da başka sekmeden değişmiş olabilir)
@@ -183,6 +217,7 @@ export default function GameHub() {
     function joinedAs(player: MyPlayer, serverNow: number | null, sentAt: number) {
         if (serverNow !== null) onClock(serverNow - (sentAt + Date.now()) / 2);
         writeStored(ME_KEY, player);
+        rememberName(player.name);
         setMe(player);
         setSheet(false);
         void load(Date.now());
@@ -282,9 +317,13 @@ export default function GameHub() {
 
             {showSheet && (
                 <JoinSheet
+                    key="isim"
+                    intro={false}
                     current={myself?.name ?? null}
+                    saved={name}
                     players={session.players.length}
                     onClose={dismiss}
+                    onSave={rememberName}
                     onDone={joinedAs}
                 />
             )}
