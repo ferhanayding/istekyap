@@ -38,9 +38,8 @@ export const TUG_MS = 15_000;
 export const TUG_MAX_PPS = 7;
 export const TUG_SPREAD = 12;
 export const TUG_COLORS = { red: "#f27a64", blue: "#6aa8ff" } as const;
-/** İsim Şehir: yazma süresi, grubun cevaplara baktığı en uzun süre, benzersiz ve aynı cevabın puanı */
+/** İsim Şehir: yazma süresi, benzersiz ve aynı cevabın puanı */
 export const WORDS_WRITE_MS = 40_000;
-export const WORDS_REVIEW_MS = 30_000;
 export const WORDS_POINTS = { unique: 10, shared: 5 } as const;
 export const WORD_MAX = 24;
 export const WORD_CATEGORIES = ["isim", "sehir", "hayvan", "bitki"] as const;
@@ -91,7 +90,7 @@ export type GameRound = {
 /** İsim Şehir. Yazılanlar ve puanlar sadece tur bitince herkese gider. */
 export type WordsRound = {
     letter: string;
-    /** Yazma bu anda biter; sonra round.endsAt'e kadar grup cevaplara bakar */
+    /** Yazma bu anda biter; sonra grup cevaplara bakar, sonuç dashboard'daki düğmeyle açıklanır */
     closesAt: string;
     answered: number;
     board?: Standing[];

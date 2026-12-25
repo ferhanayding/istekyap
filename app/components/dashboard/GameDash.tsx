@@ -101,7 +101,7 @@ const WORD_GAMES: GameCard[] = [
         id: "words",
         emoji: "✍️",
         name: "İsim Şehir",
-        about: "Herkese aynı harf düşer: 40 saniyede isim, şehir, hayvan ve bitki Türkçe yazılır. Kimsenin yazmadığı cevap 10, aynı olan 5 puan. Sonra belli olmayan kelimeler buraya düşer, olur ya da olmaz dersin (en fazla 30 saniye).",
+        about: "Herkese aynı harf düşer: 40 saniyede isim, şehir, hayvan ve bitki Türkçe yazılır. Kimsenin yazmadığı cevap 10, aynı olan 5 puan. Sonra belli olmayan kelimeler buraya düşer, olur ya da olmaz dersin. Sonuç sen açıklayınca çıkar.",
     },
 ];
 const WORD_LABEL: Record<WordCategory, string> = { isim: "İsim", sehir: "Şehir", hayvan: "Hayvan", bitki: "Bitki" };
@@ -341,7 +341,9 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                           ? `Başlıyor: ${Math.max(1, Math.ceil((startsAt - now) / 1000))}`
                                           : words && !reviewing
                                             ? `Yazıyorlar: ${Math.max(0, Math.ceil((closesAt - now) / 1000))} sn`
-                                            : `Kalan ${Math.max(0, Math.ceil((endsAt - now) / 1000))} sn`}
+                                            : words
+                                              ? "Sonucu sen açıklayacaksın"
+                                              : `Kalan ${Math.max(0, Math.ceil((endsAt - now) / 1000))} sn`}
                                 </span>
                             </p>
 
@@ -384,16 +386,6 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                         Harf: <span className="text-lg font-extrabold text-accent">{words.letter}</span>
                                         <span className="text-xs text-muted"> · {words.answered} kişi gönderdi</span>
                                     </p>
-                                    {reviewing && (
-                                        <button
-                                            type="button"
-                                            disabled={busy || now < closesAt + 4_500}
-                                            onClick={() => void act({ action: "announce" })}
-                                            className={`${btn} mt-2 w-full bg-accent text-on-accent`}
-                                        >
-                                            🏁 Sonucu açıkla
-                                        </button>
-                                    )}
                                     {!!words.review?.length && (
                                         <>
                                             <p className="mt-2 text-xs text-muted">
@@ -445,13 +437,23 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                             </ul>
                                         </>
                                     )}
+                                    {reviewing && (
+                                        <button
+                                            type="button"
+                                            disabled={busy || now < closesAt + 4_500}
+                                            onClick={() => void act({ action: "announce" })}
+                                            className={`${btn} mt-2 w-full bg-accent text-on-accent`}
+                                        >
+                                            🏁 Sonucu açıkla
+                                        </button>
+                                    )}
                                     {words.board && (
                                         <ol className="mt-2 space-y-0.5 text-xs">
                                             {words.board.slice(0, 5).map((s, i) => (
                                                 <li key={s.id} className="flex items-center gap-2">
                                                     <span className="w-5 text-right font-extrabold text-faint">{i + 1}.</span>
                                                     {name(byId.get(s.id))}
-                                                    <span className="ml-auto tabular-nums text-muted">{s.points} puan</span>
+                                                    <span className="ml-auto tabular-nums text-muted">{s.points} puan · averaj {secs(s.spare)}</span>
                                                 </li>
                                             ))}
                                         </ol>

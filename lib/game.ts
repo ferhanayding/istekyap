@@ -18,7 +18,6 @@ import {
     TEN_TARGET_MS,
     TUG_MS,
     WORDS_POINTS,
-    WORDS_REVIEW_MS,
     WORDS_WRITE_MS,
     WORD_CATEGORIES,
     WORD_MAX,
@@ -363,12 +362,14 @@ function toTug(d: RoundData, entries: EntryRow[]) {
 }
 
 // Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir
-async function settle(round: RoundRow): Promise<RoundRow> {
+async function settle(round: RoundRow, announce = false): Promise<RoundRow> {
     if (round.status !== "running") return round;
+    // İsim Şehir kendiliğinden bitmez, grubun düğmesini bekler
+    if (round.kind === "words" && !announce) return round;
     const now = await gameNow();
     const grace = round.kind === "race" || round.kind === "tug" ? SWIPE_GRACE_MS
         : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
-    if (now <= ms(round.ends_at) + grace) return round;
+    if (!announce && now <= ms(round.ends_at) + grace) return round;
     const entries = round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind);
     let winner: string | null;
     let data: RoundData | undefined;
@@ -452,9 +453,9 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
 }
 
 // ---- İsim Şehir ----
-// ends_at grubun bakma süresinin de sonu; yazma ondan WORDS_REVIEW_MS önce biter (herkes gönderince
-// ends_at öne çekilir, yazma süresi de onunla kısalır).
-const closesOf = (row: RoundRow) => ms(row.ends_at) - WORDS_REVIEW_MS;
+// ends_at yazmanın sonu (herkes gönderince öne çekilir). Tur o anda bitmez: grup cevaplara bakar,
+// sonuç sadece dashboard'daki "Sonucu açıkla" ile çıkar.
+const closesOf = (row: RoundRow) => ms(row.ends_at);
 // Süre bitince telefonlar yazılanı kendiliğinden gönderir: hepsi aynı anda gelir, yavaş internete pay
 const WORDS_GRACE_MS = 4_000;
 const verdictKey = (c: WordCategory, text: string) => `${c}:${wordKey(text)}`;
@@ -580,7 +581,7 @@ export async function submitWords(deviceId: string, roundId: string, raw: Words)
     });
     if (error?.code === "23505") return {}; // zaten gönderdi
     if (error) throw error;
-    await endIfAllAnswered(roundId, session.id, WORDS_REVIEW_MS);
+    await endIfAllAnswered(roundId, session.id);
 
     const letter = round.data.letter ?? "";
     return Object.fromEntries(Object.entries(words).filter(([c, t]) => needsLookup(c as WordCategory, t, letter)));
@@ -638,14 +639,13 @@ export async function decideWord(category: WordCategory, word: string, ok: boole
     if (error) throw error;
 }
 
-// Dashboard: cevaplara bakma süresini beklemeden sonucu açıkla
+// Dashboard: sonucu açıkla (tur sadece böyle biter)
 export async function announceWords(): Promise<void> {
     const r = await rows(true);
     const now = await gameNow();
     if (r.round?.kind !== "words" || r.round.status !== "running") return;
     if (now < closesOf(r.round) + WORDS_GRACE_MS) throw new GameError("Son cevaplar geliyor, birkaç saniye bekle.");
-    // Süresi dolmuş say. ends_at veritabanında değişmez: yazma süresi ondan hesaplanıyor
-    await settle({ ...r.round, ends_at: new Date(now - 60_000).toISOString() });
+    await settle(r.round, true);
 }
 
 function toRound(
@@ -788,7 +788,14 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
         if (r.round.prize && (await gameNow()) < r.round.prize.start + SPIN_MS + 3000)
             throw new GameError("Ödül çarkının bitmesini bekle.");
         const current = await settle(r.round);
-        if (current.status === "running") throw new GameError("Bir oyun zaten sürüyor.");
+        const now0 = await gameNow();
+        if (current.status === "running") {
+            throw new GameError(
+                current.kind === "words" && now0 >= closesOf(current)
+                    ? "Önce İsim Şehir'in sonucunu açıkla."
+                    : "Bir oyun zaten sürüyor."
+            );
+        }
     }
     const players = await playersOf(r.session.id);
     if (players.length === 0) throw new GameError("Henüz kimse katılmadı.");
@@ -847,7 +854,7 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
         }
         data = { letter: await pickLetter(r.session.id) };
         startsAt = now + COUNTDOWN_MS;
-        endsAt = startsAt + WORDS_WRITE_MS + WORDS_REVIEW_MS;
+        endsAt = startsAt + WORDS_WRITE_MS;
     } else if (kind === "ten") {
         data = { value: TEN_TARGET_MS };
         startsAt = now + COUNTDOWN_MS;
@@ -1098,7 +1105,7 @@ async function submitAnswer(
 
     // Herkes cevapladıysa beklemeden bitir (maçta sadece son soruda; aradaki sorular sabit sürede)
     if (isMatch(kind) && step !== steps - 1) return;
-    await endIfAllAnswered(roundId, session.id, 0, isMatch(kind) ? step : undefined);
+    await endIfAllAnswered(roundId, session.id, isMatch(kind) ? step : undefined);
 }
 
 async function joinedPlayer(sessionId: string, deviceId: string): Promise<string> {
@@ -1113,8 +1120,7 @@ async function joinedPlayer(sessionId: string, deviceId: string): Promise<string
     return data.player_id;
 }
 
-// extraMs: cevaplardan sonra turun daha ne kadar süreceği (İsim Şehir'de grubun bakma süresi)
-async function endIfAllAnswered(roundId: string, sessionId: string, extraMs: number, step?: number) {
+async function endIfAllAnswered(roundId: string, sessionId: string, step?: number) {
     let answeredQ = db.from("game_entries").select("device_id", { count: "exact", head: true }).eq("round_id", roundId);
     if (step !== undefined) answeredQ = answeredQ.eq("step", step);
     const [answered, joined] = await Promise.all([
@@ -1122,7 +1128,7 @@ async function endIfAllAnswered(roundId: string, sessionId: string, extraMs: num
         db.from("game_players").select("device_id", { count: "exact", head: true }).eq("session_id", sessionId),
     ]);
     if ((answered.count ?? 0) >= (joined.count ?? Infinity)) {
-        const endSoon = new Date((await gameNow()) + 800 + extraMs).toISOString();
+        const endSoon = new Date((await gameNow()) + 800).toISOString();
         await db.from("game_rounds").update({ ends_at: endSoon }).eq("id", roundId).gt("ends_at", endSoon);
         clearGameCache();
         // Telefonlar bitiş anını bilip o an sorar; yeni bitiş anını öğrensinler
