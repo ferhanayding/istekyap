@@ -12,7 +12,8 @@ import {
     type MyPlayer,
     type TugTeam,
 } from "@/lib/game-types";
-import { PlayerRow, RoundShell, useServerNow, useSwipe } from "./shared";
+import Ranking from "./Ranking";
+import { RoundShell, useServerNow, useSwipe } from "./shared";
 
 
 // Halat çekme: herkes Kırmızı ya da Mavi takımda. İpi kendi tarafına kaydırarak çekersin
@@ -67,13 +68,6 @@ export default function TugView({
             : score.leader
         : null;
     const teamName = (x: TugTeam) => (x === "red" ? t("Kırmızı") : t("Mavi"));
-    // Bitince en çok çeken üç kişi
-    const byId = new Map(players.map((p) => [p.id, p]));
-    const topPullers = [...tug.red, ...tug.blue]
-        .map((id) => ({ id, n: tug.pulls[id] ?? 0 }))
-        .filter((x) => x.n > 0)
-        .sort((a, b) => b.n - a.n)
-        .slice(0, 3);
     const fmt = (n: number) => n.toFixed(1).replace(".", ",");
 
     return (
@@ -110,6 +104,12 @@ export default function TugView({
                     {t("{team} takım kazandı! 🎉", { team: teamName(winnerTeam) })}
                     {team === winnerTeam && round.winner?.id !== me?.id && ` ${t("Takımın kazandı!")}`}
                 </p>
+            )}
+
+            {finished && (
+                <div className="min-h-0 overflow-y-auto">
+                    <Ranking round={round} players={players} me={me} />
+                </div>
             )}
 
             {/* İp */}
@@ -197,20 +197,6 @@ export default function TugView({
                 </div>
             )}
 
-            {finished && topPullers.length > 0 && (
-                <ol className="mt-4 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
-                    {topPullers.map((x, i) => (
-                        <PlayerRow
-                            key={x.id}
-                            lead={["🥇", "🥈", "🥉"][i]}
-                            player={byId.get(x.id)}
-                            mine={me?.id === x.id}
-                            dot={TUG_COLORS[tug.red.includes(x.id) ? "red" : "blue"]}
-                            value={t("{n} çekiş", { n: x.n })}
-                        />
-                    ))}
-                </ol>
-            )}
             {finished && (
                 <p className="mt-3 shrink-0 text-center text-xs text-muted">
                     {t("Kazanan takımın en çok çekeni birinci olur.")}

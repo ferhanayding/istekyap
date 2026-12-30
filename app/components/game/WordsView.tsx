@@ -13,7 +13,8 @@ import {
     type Words,
 } from "@/lib/game-types";
 import { useToast } from "../Toast";
-import { RoundShell, Standings, useServerNow } from "./shared";
+import Ranking from "./Ranking";
+import { RoundShell, useServerNow } from "./shared";
 
 const LABEL: Record<WordCategory, MsgKey> = { isim: "İsim", sehir: "Şehir", hayvan: "Hayvan", bitki: "Bitki" };
 // Aynı sayılan harfler birlikte görünür: O çıkınca Ö ile başlayan da geçer
@@ -155,6 +156,7 @@ export default function WordsView({
             onClose={onClose}
         >
             <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto">
+                {finished && <div className="mb-4 shrink-0"><Ranking round={round} players={players} me={me} /></div>}
                 {counting && (
                     <div className="mt-8 text-center">
                         <p className="text-7xl font-extrabold tabular-nums">
@@ -262,9 +264,6 @@ export default function WordsView({
                     </p>
                 )}
 
-                {finished && game?.board && (
-                    <Standings board={game.board} players={players} me={me} title={t("Sıralama")} />
-                )}
                 {finished && !!game?.rejected?.length && (
                     <div className="mt-3 shrink-0 rounded-2xl bg-surface p-3">
                         <p className="text-xs font-bold uppercase tracking-widest text-faint">{t("Bunlar olmadı 😂")}</p>

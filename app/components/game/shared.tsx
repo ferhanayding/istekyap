@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { useT, type T } from "@/lib/i18n";
 import { GAME_TITLE, type GamePlayer, type Standing } from "@/lib/game-types";
 
 // Sunucu saatiyle şimdiki an (geri sayım ve dönüş herkeste aynı anda biter). İlk çizimde 0.
@@ -205,7 +205,13 @@ export function RoundShell({
     );
 }
 
-// Maç sıralaması: puan, eşitlikte averaj (puan getiren cevaplarda kalan saniyelerin toplamı). İlk `limit`
+/** Puanlı oyunlarda satırın sağı: puan ve averaj */
+export const standingText = (t: T, s: Standing) => ({
+    value: t("{n} puan", { n: s.points }),
+    note: t("averaj {s} sn", { s: (s.spare / 1000).toFixed(1).replace(".", ",") }),
+});
+
+// Maç sürerken sıralama (bitince: Ranking.tsx): puan, eşitlikte averaj (puan getiren cevaplarda kalan saniyelerin toplamı). İlk `limit`
 // kişi; ben aşağıdaysam en altta kendi satırım.
 export function Standings({
     board,
@@ -230,8 +236,7 @@ export function Standings({
             lead={rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : `${rank}.`}
             player={byId.get(s.id)}
             mine={s.id === me?.id}
-            value={t("{n} puan", { n: s.points })}
-            note={t("averaj {s} sn", { s: (s.spare / 1000).toFixed(1).replace(".", ",") })}
+            {...standingText(t, s)}
         />
     );
     return (

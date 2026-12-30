@@ -441,7 +441,10 @@ export const DICT = {
     "Puan alamadın.": { en: "No points this time.", az: "Bu dəfə xal ala bilmədin." },
     "Sıradaki soru {s} sn sonra": { en: "Next question in {s}s", az: "Növbəti sual {s} san sonra" },
     Sıralama: { en: "Standings", az: "Sıralama" },
-    Sonuç: { en: "Final standings", az: "Nəticə" },
+    "{n} kişi": { en: ["{n} player", "{n} players"], az: "{n} nəfər" },
+    "Tüm sıralamayı gör": { en: "See full standings", az: "Bütün sıralamaya bax" },
+    Kısalt: { en: "Show less", az: "Qısalt" },
+    "Bu oyunda sıralamaya girmedin.": { en: "You're not in this game's standings.", az: "Bu oyunda sıralamaya düşmədin." },
     "{n} puan": { en: ["{n} point", "{n} points"], az: "{n} xal" },
     "averaj {s} sn": { en: "{s}s left in total", az: "qalan vaxt {s} san" },
     // Tam 10 saniye
@@ -459,7 +462,6 @@ export const DICT = {
     "Senin zamanın": { en: "Your time", az: "Sənin vaxtın" },
     "Basmadın.": { en: "You didn't press.", az: "Basmadın." },
     "{n} kişi bastı": { en: ["{n} pressed", "{n} pressed"], az: "{n} nəfər basdı" },
-    "10 saniyeye en yakınlar": { en: "Closest to 10 seconds", az: "10 saniyəyə ən yaxınlar" },
     "En uçuk zaman": { en: "Wildest time", az: "Ən uçuq vaxt" },
     // Halat çekme
     "Halat çekme": { en: "Tug of war", az: "Kəndir çəkmə" },

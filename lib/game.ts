@@ -42,6 +42,7 @@ import {
     cleanName,
     randomName,
     rankRace,
+    rankTug,
     tapCap,
     type GameKind,
     type GamePlayer,
@@ -344,9 +345,8 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
     if (round.kind === "tug") {
         // Kazanan takımın en çok çekeni kazanır (takım skoru kişi başı ortalama)
         const tug = toTug(d, entries);
-        const { leader } = tugScore(tug);
-        if (!leader) return null;
-        const best = [...tug[leader]].sort((a, b) => (tug.pulls[b] ?? 0) - (tug.pulls[a] ?? 0))[0];
+        if (!tugScore(tug).leader) return null;
+        const best = rankTug(tug)[0];
         return best && (tug.pulls[best] ?? 0) > 0 ? best : null;
     }
     const best = matchBoard(round, entries, d.steps?.length ?? 0)[0];
@@ -689,7 +689,7 @@ function toRound(
         // Kimin kaçta bastığı bitince görünür (dashboard hemen görür)
         if (finished || reveal) {
             const ranked = rankGuesses(d.value ?? 0, ms(row.starts_at), entries);
-            round.ten.top = ranked.slice(0, 3);
+            round.ten.top = ranked;
             if (ranked.length > 3) round.ten.worst = ranked[ranked.length - 1];
         }
     }

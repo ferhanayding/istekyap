@@ -4,6 +4,7 @@ import { useSwipeScore } from "./useSwipeScore";
 import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
+import Ranking from "./Ranking";
 import { ME_COLOR, RoundShell, useServerNow, useSwipe } from "./shared";
 
 const MAX_LANES = 6;
@@ -81,7 +82,12 @@ export default function RaceView({
                 </p>
             )}
 
-            <ol className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
+            {finished && (
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                    <Ranking round={round} players={players} me={me} />
+                </div>
+            )}
+            {!finished && <ol className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {lanes.map((p) => {
                     const rank = ranked.indexOf(p) + 1;
                     const mine = me?.id === p.id;
@@ -91,7 +97,7 @@ export default function RaceView({
                     return (
                         <li key={p.id} className="flex items-center gap-2">
                             <span className="w-6 shrink-0 text-right text-sm font-extrabold tabular-nums text-faint">
-                                {finished && rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank}
+                                {rank}
                             </span>
                             <div className={`relative h-11 flex-1 overflow-hidden rounded-xl bg-raised ${mine ? "ring-2 ring-accent" : ""}`}>
                                 <span
@@ -125,7 +131,7 @@ export default function RaceView({
                         </li>
                     );
                 })}
-            </ol>
+            </ol>}
 
             {!finished && (
                 <div className="mt-3 shrink-0">

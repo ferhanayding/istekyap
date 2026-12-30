@@ -81,7 +81,7 @@ export type GameRound = {
     /** Tam 10 saniye: guess = basılan an (ms, başlangıçtan), diff = 10 sn'ye uzaklık */
     ten?: {
         answered: number;
-        /** Sadece bitince: en yakın 3, en uçuk */
+        /** Sadece bitince: 10 saniyeye yakınlığa göre herkes, en uçuk */
         top?: GuessResult[];
         worst?: GuessResult;
     };
@@ -274,6 +274,14 @@ export function tugScore(tug: { red: string[]; blue: string[]; pulls: Record<str
     const pos = Math.max(-1, Math.min(1, (blue - red) / TUG_SPREAD));
     const leader: TugTeam | null = red > blue ? "red" : blue > red ? "blue" : null;
     return { red, blue, pos, leader };
+}
+
+/** Halat çekme sıralaması: önce kazanan takım, takım içinde en çok çeken (berabereyse sadece çekiş) */
+export function rankTug(tug: { red: string[]; blue: string[]; pulls: Record<string, number> }): string[] {
+    const { leader } = tugScore(tug);
+    const byPulls = (ids: string[]) => [...ids].sort((a, b) => (tug.pulls[b] ?? 0) - (tug.pulls[a] ?? 0));
+    if (!leader) return byPulls([...tug.red, ...tug.blue]);
+    return [...byPulls(tug[leader]), ...byPulls(tug[leader === "red" ? "blue" : "red"])];
 }
 
 /** Yarış sıralaması: önce bitirenler (bitiş anına göre), sonra en çok dokunan */

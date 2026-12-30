@@ -2,6 +2,7 @@
 
 import PrizePanel from "./PrizePanel";
 import PrizeWheel from "../game/PrizeWheel";
+import Ranking from "../game/Ranking";
 import { DISPLAY_MS } from "@/lib/prizes";
 import { useCallback, useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
@@ -377,7 +378,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     </p>
                                 </div>
                             )}
-                            {match && match.board.length > 0 && (
+                            {match && running && match.board.length > 0 && (
                                 <ol className="mt-2 space-y-0.5 text-xs">
                                     {match.board.slice(0, 5).map((s, i) => (
                                         <li key={s.id} className="flex items-center gap-2">
@@ -458,17 +459,6 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                             🏁 Sonucu açıkla
                                         </button>
                                     )}
-                                    {words.board && (
-                                        <ol className="mt-2 space-y-0.5 text-xs">
-                                            {words.board.slice(0, 5).map((s, i) => (
-                                                <li key={s.id} className="flex items-center gap-2">
-                                                    <span className="w-5 text-right font-extrabold text-faint">{i + 1}.</span>
-                                                    {name(byId.get(s.id))}
-                                                    <span className="ml-auto tabular-nums text-muted">{s.points} puan · averaj {secs(s.spare)}</span>
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    )}
                                     {!!words.rejected?.length && (
                                         <p className="mt-2 text-xs text-muted [overflow-wrap:anywhere]">
                                             Olmayanlar: {words.rejected.join(" · ")}
@@ -486,7 +476,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                             {round.ten && (
                                 <div className="mt-2 text-xs">
                                     <p className="text-muted">{round.ten.answered} kişi bastı</p>
-                                    {round.ten.top?.map((x, i) => (
+                                    {running && round.ten.top?.slice(0, 3).map((x, i) => (
                                         <p key={x.id} className="mt-0.5 flex items-center gap-2">
                                             <span>{["🥇", "🥈", "🥉"][i]}</span>
                                             {name(byId.get(x.id))}
@@ -519,6 +509,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     {lead && <span className="mt-1 block text-xs font-bold text-muted">{lead}</span>}
                                 </p>
                             )}
+                            {round.status === "finished" && <Ranking round={round} players={players} full />}
                             {round.status === "finished" && !round.winner && (
                                 <p className="mt-3 text-center text-sm text-muted">Bu sefer kazanan çıkmadı.</p>
                             )}

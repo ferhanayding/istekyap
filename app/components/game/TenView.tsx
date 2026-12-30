@@ -11,6 +11,7 @@ import {
     type MyPlayer,
 } from "@/lib/game-types";
 import { useToast } from "../Toast";
+import Ranking from "./Ranking";
 import { PlayerRow, RoundShell, useServerNow } from "./shared";
 
 const pressKey = (round: string) => `istekyap:dur:${round}`;
@@ -119,6 +120,7 @@ export default function TenView({
             onClose={onClose}
         >
             <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto">
+                {finished && <Ranking round={round} players={players} me={me} />}
                 {!finished && (
                     <p className="shrink-0 text-center text-sm text-muted">
                         {t("Sayaç 3 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!")}
@@ -153,7 +155,7 @@ export default function TenView({
                 )}
 
                 {finished && pressed !== null && (
-                    <div className="mt-2 shrink-0 rounded-2xl bg-raised p-4 text-center">
+                    <div className="mt-3 shrink-0 rounded-2xl bg-raised p-4 text-center">
                         <p className="text-xs font-bold uppercase tracking-widest text-muted">
                             {t("Senin zamanın")}
                         </p>
@@ -207,14 +209,6 @@ export default function TenView({
                     </p>
                 )}
 
-                {finished && game?.top && game.top.length > 0 && (
-                    <ol className="mt-4 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
-                        <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">
-                            {t("10 saniyeye en yakınlar")}
-                        </li>
-                        {game.top.map((x, i) => row(x, ["🥇", "🥈", "🥉"][i]))}
-                    </ol>
-                )}
                 {finished && game?.worst && (
                     <ol className="mt-2 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
                         <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">{t("En uçuk zaman")}</li>

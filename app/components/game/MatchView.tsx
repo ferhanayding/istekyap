@@ -17,6 +17,7 @@ import {
     type MyPlayer,
 } from "@/lib/game-types";
 import { useToast } from "../Toast";
+import Ranking from "./Ranking";
 import { PlayerRow, RoundShell, Standings, useServerNow } from "./shared";
 
 const LETTERS = ["A", "B", "C", "D"];
@@ -182,6 +183,7 @@ export default function MatchView({
             onClose={onClose}
         >
             <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
+                {finished && <div className="mb-5"><Ranking round={round} players={players} me={me} /></div>}
                 {phase === "countdown" || !step || now < opens ? (
                     <div className="flex flex-col items-center justify-center py-10 text-center">
                         <p className="text-sm font-bold text-muted">
@@ -363,13 +365,7 @@ export default function MatchView({
                     </>
                 )}
 
-                <Standings
-                    board={match.board}
-                    players={players}
-                    me={me}
-                    title={finished ? t("Sonuç") : t("Sıralama")}
-                    limit={finished ? 10 : 5}
-                />
+                {!finished && <Standings board={match.board} players={players} me={me} title={t("Sıralama")} />}
             </div>
         </RoundShell>
     );
