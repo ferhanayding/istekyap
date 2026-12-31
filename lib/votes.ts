@@ -1,12 +1,13 @@
 import "server-only";
 import { allRows } from "@/lib/all-rows";
+import { sharedRead } from "@/lib/shared-read";
 
 export type VoteTotal = { spotify_id: string; likes: number; dislikes: number };
 
 // Şarkı başına bugüne kadarki toplam: önceki gecelerin oy geçmişi (vote_history) + bu gecenin
 // oyları (song_votes). Gece başlarken oylar geçmişe taşınır ama toplam kaybolmaz.
 // 10 saniye bellekte durur, veritabanı yorulmasın.
-let cache: { rows: VoteTotal[]; expires: number } | null = null;
+const totalsRead = sharedRead(sumTotals, { ttl: 10_000, staleMs: 10 * 60_000 });
 
 type Row = { spotify_id: string; likes: number | string; dislikes: number | string };
 
@@ -32,8 +33,10 @@ async function readTotals(): Promise<Row[]> {
 }
 
 export async function getVoteTotals(): Promise<VoteTotal[]> {
-    if (cache && Date.now() < cache.expires) return cache.rows;
+    return (await totalsRead.get()).value;
+}
 
+async function sumTotals(): Promise<VoteTotal[]> {
     const sum = new Map<string, VoteTotal>();
     for (const r of await readTotals()) {
         const id = String(r.spotify_id);
@@ -42,11 +45,9 @@ export async function getVoteTotals(): Promise<VoteTotal[]> {
         s.dislikes += Number(r.dislikes) || 0;
         sum.set(id, s);
     }
-    const rows = [...sum.values()].filter((r) => r.likes > 0 || r.dislikes > 0);
-    cache = { rows, expires: Date.now() + 10_000 };
-    return rows;
+    return [...sum.values()].filter((r) => r.likes > 0 || r.dislikes > 0);
 }
 
 export function clearVoteTotalsCache() {
-    cache = null;
+    totalsRead.clear();
 }

@@ -3,6 +3,7 @@ import { getOrCreateDeviceId } from "@/lib/device";
 import { notifyLive } from "@/lib/live-server";
 import { castVote, getVisiblePoll } from "@/lib/poll";
 import { getIp, limitDeviceAndIp } from "@/lib/rate-limit";
+import { readVersion } from "@/lib/shared-read";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
@@ -10,12 +11,12 @@ const SPOTIFY_ID = /^[A-Za-z0-9]{22}$/;
 // Açık anket ve oy sayıları. Herkese aynı cevap gider (kişinin kendi oyu tarayıcısında durur),
 // o yüzden CDN'de saklanabilir. ?v=: canlı sinyalden sonra, bellekteki kopya atlanır.
 export async function GET(req: NextRequest) {
-    const v = req.nextUrl.searchParams.has("v");
+    const since = readVersion(req.nextUrl.searchParams);
     try {
-        const poll = await getVisiblePoll({ fresh: v });
+        const poll = await getVisiblePoll({ since });
         return NextResponse.json(
             { poll },
-            { headers: { "Cache-Control": v ? "public, s-maxage=30" : "public, s-maxage=2" } }
+            { headers: { "Cache-Control": since !== undefined ? "public, s-maxage=10" : "public, s-maxage=2, stale-while-revalidate=5" } }
         );
     } catch (e) {
         console.error(e);

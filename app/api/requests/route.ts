@@ -5,6 +5,7 @@ import { getOrCreateDeviceId } from "@/lib/device";
 import { getTrackById } from "@/lib/search";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getAppState } from "@/lib/app-state";
+import { readVersion } from "@/lib/shared-read";
 import { notifyLive } from "@/lib/live-server";
 import { isBlocked, isBlockedComment } from "@/lib/blocklist";
 import { hasRequestableLength } from "@/lib/spotify";
@@ -313,13 +314,14 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-    // Sorgudan önceki an: telefon daha eski bir önbellek kopyasını bunun üstüne yazmaz (lib/fresh)
-    const readAt = Date.now();
-    const rows = await activeRequests();
-    if (!rows) return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
+    // ?t=: kendi isteğinden hemen sonra (lib/use-request-feed), şimdi okunur
+    const params = req.nextUrl.searchParams;
+    const since = params.has("t") ? Date.now() : readVersion(params);
+    const active = await activeRequests({ since });
+    if (!active) return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
 
     // Aynı durumdakilerde çok istenen üstte; sort kararlı, eşitler yeniden eskiye kalır
-    const sorted = rows.sort(
+    const sorted = [...active.value].sort(
         (a, b) =>
             (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) ||
             (b.request_count ?? 1) - (a.request_count ?? 1)
@@ -327,13 +329,13 @@ export async function GET(req: NextRequest) {
 
     // Vercel birkaç saniye herkese aynı cevabı verir, veritabanı yorulmaz.
     // ?v= (canlı sinyal sürümü) ile gelenler o sinyale ait: herkes aynı cevabı alır.
-    const v = req.nextUrl.searchParams.has("v");
     return NextResponse.json(sorted, {
         headers: {
-            "Cache-Control": v
+            "Cache-Control": params.has("v") && !active.stale
                 ? "public, s-maxage=30"
-                : "public, s-maxage=5",
-            ...readAtHeader(readAt),
+                : "public, s-maxage=5, stale-while-revalidate=10",
+            // Okunduğu an: telefon daha eski bir önbellek kopyasını bunun üstüne yazmaz (lib/fresh)
+            ...readAtHeader(active.at),
         },
     });
 }

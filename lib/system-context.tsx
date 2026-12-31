@@ -10,6 +10,7 @@ import {
     type ReactNode,
 } from "react";
 import { useLive } from "@/lib/live-client";
+import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { fetchFirst, startEarly } from "@/lib/early-fetch";
 import { newestOnly } from "@/lib/fresh";
 import { DEFAULT_REQUEST_LIMIT, DEFAULT_REQUEST_WINDOW_MIN } from "@/lib/request-limit";
@@ -101,16 +102,17 @@ export function SystemProvider({
     // v: canlı sinyalin sürümü. Herkes aynı adresi ister, Vercel CDN'den tek cevapla döner
     const load = useCallback(async (v?: number) => {
         try {
-            const res = await (v ? fetch(`${STATE_URL}?v=${v}`) : fetchFirst(STATE_URL));
+            const res = await (v ? fetchTimed(`${STATE_URL}?v=${v}`) : fetchFirst(STATE_URL));
             const data: unknown = await res.json();
             if (!res.ok || typeof data !== "object" || data === null) {
                 throw new Error();
             }
             // CDN'den gelen eski kopya (örn. "Çal"dan önceki hâl) yeni durumu ezmesin
-            if (!isNewest(res)) return;
-            setRaw(data as Raw);
+            if (isNewest(res)) setRaw(data as Raw);
+            return true;
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
+            return false;
         }
     }, [isNewest]);
 
@@ -129,12 +131,7 @@ export function SystemProvider({
     }, [load]);
 
     // Yedek yoklama: canlı bağlantı varken dakikada bir, yokken 5 sn'de bir
-    useEffect(() => {
-        const timer = setInterval(() => {
-            if (!document.hidden) load();
-        }, live ? POLL_MS : FALLBACK_POLL_MS);
-        return () => clearInterval(timer);
-    }, [load, live]);
+    usePoll(load, live ? POLL_MS : FALLBACK_POLL_MS);
 
     const value = useMemo<System>(
         () =>

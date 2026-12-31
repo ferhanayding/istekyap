@@ -2,11 +2,13 @@
 // React'in sayfayı hazırlamasını (hydration) beklemez, o süre kazanılır.
 // Her adres için erken istek bir kez kullanılır, sonraki okumalar normal fetch'tir.
 
+import { fetchTimed } from "@/lib/use-poll";
+
 const started = new Map<string, Promise<Response>>();
 
 export function startEarly(url: string) {
     if (typeof window === "undefined" || started.has(url)) return;
-    const p = fetch(url, { cache: "no-store" });
+    const p = fetchTimed(url, { cache: "no-store" });
     p.catch(() => {}); // kullanılmadan hata verirse konsolu kirletmesin
     started.set(url, p);
 }
@@ -17,5 +19,5 @@ export function fetchFirst(url: string): Promise<Response> {
         started.delete(url);
         return p;
     }
-    return fetch(url, { cache: "no-store" });
+    return fetchTimed(url, { cache: "no-store" });
 }

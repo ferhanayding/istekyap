@@ -16,9 +16,16 @@ import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
 import { GAME_KINDS, MATCH_SIZES, WORD_CATEGORIES, WORD_MAX } from "@/lib/game-types";
 import { INSTA_CATEGORIES } from "@/lib/game-insta";
+import { sharedRead } from "@/lib/shared-read";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const NEED_SQL = "Önce Supabase'de supabase/oyunlar.sql çalıştırılmalı.";
+
+// Sorulmuş sorular sadece "kaç soru kaldı" yazısı için: saniyede bir okumaya gerek yok
+const usedRead = sharedRead(() => Promise.all([usedQuestions("quiz"), usedQuestions("closest")]), {
+    ttl: 10_000,
+    staleMs: 10 * 60_000,
+});
 
 // Dashboard → Sistem → Kim Sarhoş Olmak İster?: durum (cevaplar dahil), sorulmamış soru sayıları
 export async function GET() {
@@ -26,10 +33,9 @@ export async function GET() {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
     }
     try {
-        const [state, used, usedGuesses] = await Promise.all([
-            getGameState({ fresh: true, reveal: true }),
-            usedQuestions("quiz"),
-            usedQuestions("closest"),
+        const [state, { value: [used, usedGuesses] }] = await Promise.all([
+            getGameState({ reveal: true }),
+            usedRead.get(),
         ]);
         return NextResponse.json(
             {

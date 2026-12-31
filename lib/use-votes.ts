@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchFirst, startEarly } from "@/lib/early-fetch";
 import { useLive } from "@/lib/live-client";
+import { usePoll } from "@/lib/use-poll";
 
 export type MyVote = -1 | 0 | 1;
 // likes/dislikes: bugüne kadarki toplam (geceler boyunca birikir) · mine: bu geceki oyum
@@ -38,28 +39,27 @@ export function useVotes() {
                 throw new Error();
             }
             // Bir oy gönderilirken gelen eski veri ekrandaki oyu ezmesin
-            if (inFlight.current > 0) return;
-            setVotes(data as VoteMap);
+            if (inFlight.current === 0) setVotes(data as VoteMap);
+            return true;
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
+            return false;
         }
     }, []);
 
     // Gece başlayınca (bu geceki oyum sıfırlanır) ve şarkı çalınınca (oylanabilir olur) hemen tazele
-    useLive("state", () => void load());
+    // Cevap kişiye özel, CDN paylaşamaz: telefonlar 4 sn'ye yayılır
+    useLive("state", () => void load(), { spreadMs: 4_000 });
+    usePoll(load, POLL_MS);
 
     useEffect(() => {
         const first = setTimeout(() => load(), 0);
-        const timer = setInterval(() => {
-            if (!document.hidden) load();
-        }, POLL_MS);
         const onVisible = () => {
             if (!document.hidden) load();
         };
         document.addEventListener("visibilitychange", onVisible);
         return () => {
             clearTimeout(first);
-            clearInterval(timer);
             document.removeEventListener("visibilitychange", onVisible);
         };
     }, [load]);

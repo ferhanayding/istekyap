@@ -40,8 +40,9 @@ export async function GET() {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
     }
 
-    const rows = await activeRequests();
-    if (!rows) return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
+    const active = await activeRequests({ since: Date.now(), strict: true });
+    if (!active) return NextResponse.json({ error: "Liste alınamadı." }, { status: 500 });
+    const rows = active.value;
 
     // Liste yeniden eskiye: sonuncusu en eski aktif istek
     const oldest = rows.at(-1)?.created_at;

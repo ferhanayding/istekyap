@@ -70,7 +70,8 @@ export function MineProvider({ children }: { children: ReactNode }) {
     }, [load]);
 
     // Gece başlayınca / bitince istekler arşive gider: "benim isteklerim" de sıfırlanır
-    useLive("state", () => void load());
+    // (kişiye özel cevap: telefonlar 4 sn'ye yayılır)
+    useLive("state", () => void load(), { spreadMs: 4_000 });
 
     // Süre dolunca sunucuya bir kez daha sor: hak gerçekten açıldıysa sayaç kalkar
     useEffect(() => {

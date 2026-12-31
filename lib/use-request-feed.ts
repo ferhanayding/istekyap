@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive } from "@/lib/live-client";
+import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { fetchFirst, startEarly } from "@/lib/early-fetch";
 import { newestOnly } from "@/lib/fresh";
 
@@ -46,14 +47,14 @@ export function useRequestFeed(onNew: (fresh: RequestItem[]) => void) {
                 // v: canlı sinyalin sürümü, herkes aynı adresi ister (CDN tek cevap verir).
                 // fresh: kendi isteğimizden hemen sonra ortak önbelleği atla.
                 const res = await (opts.v
-                    ? fetch(`${REQUESTS_URL}?v=${opts.v}`)
+                    ? fetchTimed(`${REQUESTS_URL}?v=${opts.v}`)
                     : opts.fresh
-                        ? fetch(`${REQUESTS_URL}?t=${Date.now()}`, { cache: "no-store" })
+                        ? fetchTimed(`${REQUESTS_URL}?t=${Date.now()}`, { cache: "no-store" })
                         : fetchFirst(REQUESTS_URL));
                 const data: unknown = await res.json();
                 if (!res.ok || !Array.isArray(data)) throw new Error();
                 // CDN'den gelen eski kopya, az önce gelen yeni listeyi ezmesin
-                if (!isNewest(res)) return;
+                if (!isNewest(res)) return true;
 
                 const list = data as RequestItem[];
                 const prev = known.current;
@@ -67,8 +68,10 @@ export function useRequestFeed(onNew: (fresh: RequestItem[]) => void) {
                 setNow(Date.now());
                 setFailed(false);
                 if (fresh.length > 0 && !opts.silent) onNewRef.current(fresh);
+                return true;
             } catch {
                 setFailed(true);
+                return false;
             }
         },
         [isNewest]
@@ -95,12 +98,7 @@ export function useRequestFeed(onNew: (fresh: RequestItem[]) => void) {
     }, [load]);
 
     // Yedek yoklama: canlı bağlantı varken dakikada bir, yokken 10 sn'de bir
-    useEffect(() => {
-        const timer = setInterval(() => {
-            if (!document.hidden) load();
-        }, live ? POLL_MS : FALLBACK_POLL_MS);
-        return () => clearInterval(timer);
-    }, [load, live]);
+    usePoll(load, live ? POLL_MS : FALLBACK_POLL_MS);
 
     return { items, failed, now, live };
 }

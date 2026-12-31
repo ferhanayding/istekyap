@@ -1,4 +1,4 @@
-// Local only. Run from project root: node scripts/game-load.mjs (Node 24).
+// Local only. Run from project root: node scripts/game-load.mjs [race tug ...] (Node 24, no argument: all games).
 // Real API handlers and game rules, memory tables with artificial 20 ms per query.
 // No credentials, external hosts, CDN, Realtime, production DB or browser rendering.
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import ts from 'typescript';
 import { NextResponse } from 'next/server.js';
 
-const tables = {game_sessions:[], game_players:[], game_rounds:[], game_entries:[]};
+const tables = {game_sessions:[], game_players:[], game_rounds:[], game_entries:[], game_words:[], app_state:[{id:1,prize_on:true}]};
 let queries = 0;
 function from(name) {
     const table = tables[name], filters = [], order = [];
@@ -25,6 +25,7 @@ function from(name) {
         lt(k,v){filters.push(r=>r[k]<v);return this},
         gt(k,v){filters.push(r=>r[k]>v);return this},
         is(k,v){return this.eq(k,v)},
+        in(k,v){filters.push(r=>v.includes(r[k]));return this},
         order(k,opt){order.push([k,opt?.ascending===false?-1:1]);return this},
         single(){single=true;return this},
         maybeSingle(){return this.single()},
@@ -50,14 +51,16 @@ function from(name) {
 }
 const ctx=new AsyncLocalStorage();
 const modules=new Map(Object.entries({
-    'server-only':{},'next/server':{NextResponse},
+    'server-only':{},'next/server':{NextResponse,after:f=>void f()},
+    // No dictionary requests from the test
+    '@/lib/tdk':{lookupTdk:async()=>null},
     '@/lib/device':{readDeviceId:()=>ctx.getStore(),getOrCreateDeviceId:()=>ctx.getStore()},
     '@/lib/supabase-admin':{supabaseAdmin:{from,rpc:async()=>({data:new Date().toISOString()})}},
     '@/lib/live-server':{notifyLive(){}}
 }));
 function load(id){
     if(modules.has(id))return modules.get(id);
-    assert(/^@\/(lib\/(game[\w-]*|prizes|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
+    assert(/^@\/(lib\/(game[\w-]*|prizes|shared-read|fold|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
     const src=readFileSync(id.slice(2)+'.ts','utf8');
     const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const out={};
@@ -66,7 +69,7 @@ function load(id){
     return out;
 }
 const game=load('@/lib/game');
-const routes=new Map(['','join','tap','answer','guess','stop'].map(k=>[k,load('@/app/api/game/'+(k?k+'/':'')+'route')]));
+const routes=new Map(['','join','tap','answer','guess','stop','words'].map(k=>[k,load('@/app/api/game/'+(k?k+'/':'')+'route')]));
 const server=createServer((req,res)=>ctx.run(req.headers.cookie,async()=>{
     try {
         let text='';
@@ -101,7 +104,8 @@ try{
     await burst('join',i=>({name:'Test '+(i+1)}));
     assert.equal(tables.game_players.length,50);
     console.log('join OK');
-    for(const kind of ['race','tug','quiz','closest','ten','wheel']){
+    const picked=process.argv.slice(2);
+    for(const kind of picked.length?picked:['race','tug','quiz','closest','ten','wheel','words']){
         await game.startRound(kind);
         const row=tables.game_rounds.at(-1),round=row.id,start=Date.parse(row.starts_at);
         const entries=()=>tables.game_entries.filter(e=>e.round_id===round);
@@ -126,13 +130,18 @@ try{
             const step=row.data.steps?.[0];
             if(kind==='quiz')await burst('answer',i=>({round,choice:(step.answer+(i<10?0:1))%4}));
             if(kind==='closest')await burst('guess',i=>({round,guess:step.value+i}));
+            if(kind==='words'){
+                await burst('words',i=>({round,words:{isim:row.data.letter+'a'+i,sehir:row.data.letter+'b'}}));
+                await wait(6000);
+                await game.announceWords();
+            }
             if(kind==='ten')await burst('stop',i=>({round,ms:10000-i}));
         }
         await poll;
         await until(Date.parse(row.ends_at)+1800);
         const finals=await burst();
         const winner=finals[0]?.round?.winner?.id;
-        assert(winner&&finals.every(s=>s?.round?.status==='finished'&&s.round.winner?.id===winner));
+        assert((winner||kind==='words')&&finals.every(s=>s?.round?.status==='finished'&&s.round.winner?.id===winner));
         assert.equal(entries().length,kind==='wheel'?0:50);
         if(fast)for(const e of entries())assert.equal(e.score,expected[ids.indexOf(e.device_id)]);
         if(['ten','closest','race'].includes(kind))assert.equal(winner,tables.game_players.find(p=>p.device_id===ids[0]).player_id);

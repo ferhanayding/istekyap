@@ -7,6 +7,7 @@ import { DISPLAY_MS } from "@/lib/prizes";
 import { useCallback, useEffect, useState } from "react";
 import { Play, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
+import { fetchTimed, usePoll } from "@/lib/use-poll";
 import {
     COUNTDOWN_MS,
     GAME_TITLE,
@@ -148,17 +149,19 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
     const load = useCallback(async () => {
         try {
-            const res = await fetch("/api/dashboard/game", { cache: "no-store" });
+            const res = await fetchTimed("/api/dashboard/game", { cache: "no-store" });
             const data = (await res.json().catch(() => null)) as (DashState & { error?: string }) | null;
             if (!res.ok || !data) {
                 setProblem(data?.error ?? "Oyun alınamadı.");
-                return;
+                return false;
             }
             setProblem(null);
             setOffset(data.now - Date.now());
             setState((s) => newerState(s, data));
+            return true;
         } catch {
             // Sessiz geç
+            return false;
         }
     }, []);
 
@@ -168,12 +171,9 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     const hasSession = !!state?.session;
     useEffect(() => {
         const first = setTimeout(() => void load(), 0);
-        const timer = setInterval(() => void load(), running ? 1000 : hasSession ? 2000 : 15000);
-        return () => {
-            clearTimeout(first);
-            clearInterval(timer);
-        };
+        return () => clearTimeout(first);
     }, [load, running, hasSession]);
+    usePoll(load, running ? 1000 : hasSession ? 2000 : 15000, true);
 
     useEffect(() => {
         const tick = () => setNow(Date.now() + offset);
@@ -298,7 +298,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                 {session && <span className="ml-auto text-xs font-bold text-muted">{players.length} kişi</span>}
             </p>
 
-            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={load} now={now} onDirty={onDirty} />
+            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={async () => void (await load())} now={now} onDirty={onDirty} />
             {round?.prize && round.winner && now > 0 && now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={offset} />
             )}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Trophy, Vote, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
+import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { POLL_RESULT_MS, pollWinner, type Poll } from "@/lib/poll-types";
 import { useT } from "@/lib/i18n";
 import { useToast } from "./Toast";
@@ -45,12 +46,14 @@ export default function PollCard() {
     // v: canlı sinyalin sürümü (herkes aynı adresi ister, CDN tek cevap verir)
     const load = useCallback(async (v?: number) => {
         try {
-            const res = await fetch(v ? `/api/poll?v=${v}` : "/api/poll");
+            const res = await fetchTimed(v ? `/api/poll?v=${v}` : "/api/poll");
             const data = (await res.json()) as { poll?: Poll | null } | null;
-            if (!res.ok || !data) return;
+            if (!res.ok || !data) return false;
             setPoll(data.poll ?? null);
+            return true;
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
+            return false;
         }
     }, []);
 
@@ -69,12 +72,7 @@ export default function PollCard() {
     }, [load]);
 
     // Yedek yoklama: canlı bağlantı varken dakikada bir, yokken birkaç saniyede bir
-    useEffect(() => {
-        const timer = setInterval(() => {
-            if (!document.hidden) void load();
-        }, live ? POLL_MS : FALLBACK_POLL_MS);
-        return () => clearInterval(timer);
-    }, [load, live]);
+    usePoll(load, live ? POLL_MS : FALLBACK_POLL_MS);
 
     // Biten anketin sonucu bir süre görünür, sonra kart kendiliğinden kalkar
     const closedAt = poll?.closedAt ?? null;

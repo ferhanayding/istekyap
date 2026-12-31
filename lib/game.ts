@@ -3,6 +3,7 @@ import { MAJORITY } from "@/lib/game-majority";
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { notifyLive } from "@/lib/live-server";
+import { sharedRead } from "@/lib/shared-read";
 import { isBlockedComment } from "@/lib/blocklist";
 import { hasLink } from "@/lib/visitor-types";
 import { QUESTIONS } from "@/lib/game-questions";
@@ -163,7 +164,8 @@ async function syncClock() {
     const read = await readDbClock().catch(() => null);
     if (!read) {
         if (clock.at === 0) console.warn("Veritabanı saati okunamadı, sunucu saati kullanılıyor.");
-        clock = { offset: 0, at: Date.now() };
+        // Bilinen farkı koru (oyunun ortasında saat zıplamasın), 30 sn sonra yeniden dene
+        clock = { offset: clock.offset, at: Date.now() - CLOCK_TTL_MS + 30_000 };
         return;
     }
     const offset = read.dbNow - read.mid;
@@ -198,16 +200,22 @@ function shuffle<T>(list: T[]): T[] {
     return a;
 }
 
-// Açık oturum ve son challenge, bellekte 1 sn: yarışta saniyede onlarca paket gelir
-let cached: { at: number; session: SessionRow | null; round: RoundRow | null; prizeOn: boolean } | null = null;
+// Açık oturum ve son challenge, bellekte 1 sn: yarışta saniyede onlarca paket gelir.
+// Aynı anda soran herkes tek okumayı paylaşır (lib/shared-read).
+const rowsRead = sharedRead(readRows, { ttl: 1000, staleMs: 20_000 });
+// Herkese giden oyun hâli: oturum, tur, oyuncular, cevaplar
+const gameRead = sharedRead(readGame, { ttl: 1000, staleMs: 20_000 });
 
 export function clearGameCache() {
-    cached = null;
+    rowsRead.clear();
+    gameRead.clear();
 }
 
 async function rows(fresh = false) {
-    if (!fresh && cached && Date.now() - cached.at < 1000) return cached;
+    return (await rowsRead.get(fresh ? { since: Date.now(), strict: true } : {})).value;
+}
 
+async function readRows() {
     const s = await db
         .from("game_sessions")
         .select("id, status, created_at")
@@ -240,8 +248,7 @@ async function rows(fresh = false) {
             round = null;
         }
     }
-    cached = { at: Date.now(), session, round, prizeOn };
-    return cached;
+    return { session, round, prizeOn };
 }
 
 async function playersOf(sessionId: string): Promise<PlayerRow[]> {
@@ -700,24 +707,39 @@ function toRound(
 }
 
 // Herkese açık durum (reveal: dashboard için sorunun cevabı da)
-export async function getGameState(opts: { fresh?: boolean; reveal?: boolean } = {}): Promise<GameState> {
-    const r = await rows(opts.fresh);
-    if (!r.session) return { now: await gameNow(), session: null, round: null, prizeOn: r.prizeOn };
+async function readGame() {
+    const r = await rows(true);
+    if (!r.session) return { session: null, round: null, prizeOn: r.prizeOn, players: [], entries: [], now: 0 };
     const round = r.round ? await settle(r.round) : null;
+    // Cevaplar okunmadan önceki an: kapanan soruların sonucu bu ana göre hesaplanır, geç gelen
+    // cevaplar eksik kalmış bir sıralama gösterilmez
+    const now = await gameNow();
     const [players, entries] = await Promise.all([
         playersOf(r.session.id),
         round && round.kind !== "wheel" ? entriesOf(round.id, round.kind) : Promise.resolve([] as EntryRow[]),
     ]);
+    return { session: r.session, round, prizeOn: r.prizeOn, players, entries, now };
+}
+
+// since: canlı sinyalin sürümü (lib/shared-read). reveal: dashboard, her zaman taze okunur.
+export async function getGameState(
+    opts: { since?: number; reveal?: boolean } = {}
+): Promise<GameState & { stale: boolean }> {
+    const { value: r, stale } = await gameRead.get(
+        opts.reveal ? { since: Date.now(), strict: true } : { since: opts.since }
+    );
+    if (!r.session) return { now: await gameNow(), session: null, round: null, prizeOn: r.prizeOn, stale };
+    const { round, players, entries } = r;
     // Kararlar sadece dashboard'a, tur sürerken gider (bitince tura yazılıdır)
     const known =
         opts.reveal && round?.kind === "words" && round.status === "running" ? await wordRows(entries) : [];
     const pub = players.map((p) => ({ id: p.player_id, name: p.name, color: p.color }));
-    const now = await gameNow();
     return {
-        now,
+        now: await gameNow(),
         prizeOn: r.prizeOn,
+        stale,
         session: { id: r.session.id, players: pub },
-        round: round ? toRound(round, entries, pub, now, !!opts.reveal, known) : null,
+        round: round ? toRound(round, entries, pub, r.now, !!opts.reveal, known) : null,
     };
 }
 

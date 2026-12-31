@@ -5,7 +5,7 @@ import { LIVE_CHANNEL, LIVE_EVENT, LIVE_TOPICS, type LiveTopic } from "@/lib/liv
 
 // v: sinyalin sürümü (sunucudaki zaman damgası). Aynı sinyali alan herkes aynı v ile
 // ister, böylece Vercel CDN tek cevabı herkese verir.
-type Listener = (topic: LiveTopic, v: number) => void;
+type Listener = (topic: LiveTopic, v: number, spreadMs?: number) => void;
 
 const listeners = new Set<Listener>();
 const statusListeners = new Set<() => void>();
@@ -20,9 +20,10 @@ function setConnected(v: boolean) {
 
     // Koptuktan sonra geri bağlandıysak arada kaçan sinyal olabilir, hepsini tazele
     if (v && wasConnected) {
-        // 5 sn'lik dilim: aynı anda yeniden bağlanan telefonlar aynı adresi ister
+        // 5 sn'lik dilim: aynı anda yeniden bağlanan telefonlar aynı adresi ister. Bütün salon
+        // aynı anda geri bağlanır (Supabase yeniden başlayınca): hepsi birden yüklenmesin diye 6 sn'ye yayılır
         const v = Math.floor(Date.now() / 5000) * 5000;
-        listeners.forEach((l) => LIVE_TOPICS.forEach((t) => l(t, v)));
+        listeners.forEach((l) => LIVE_TOPICS.forEach((t) => l(t, v, 6_000)));
     }
     if (v) wasConnected = true;
 }
@@ -70,19 +71,20 @@ function subscribeStatus(cb: () => void) {
 export function useLive(
     topic: LiveTopic,
     onChange: (v: number) => void,
-    opts: { whenHidden?: boolean } = {}
+    opts: { whenHidden?: boolean; spreadMs?: number } = {}
 ): boolean {
     const ref = useRef(onChange);
     useEffect(() => {
         ref.current = onChange;
     });
     const whenHidden = opts.whenHidden === true;
+    const ownSpread = opts.spreadMs ?? 800;
 
     useEffect(() => {
         ensureChannel();
         let timer: ReturnType<typeof setTimeout> | undefined;
         let latest = 0;
-        const l: Listener = (t, v) => {
+        const l: Listener = (t, v, spreadMs = 0) => {
             if (t !== topic) return;
             latest = Math.max(latest, v);
             if (timer) return;
@@ -90,14 +92,14 @@ export function useLive(
             timer = setTimeout(() => {
                 timer = undefined;
                 if (whenHidden || !document.hidden) ref.current(latest);
-            }, 200 + Math.random() * 800);
+            }, 200 + Math.random() * Math.max(ownSpread, spreadMs));
         };
         listeners.add(l);
         return () => {
             listeners.delete(l);
             if (timer) clearTimeout(timer);
         };
-    }, [topic, whenHidden]);
+    }, [topic, whenHidden, ownSpread]);
 
     return useSyncExternalStore(
         subscribeStatus,

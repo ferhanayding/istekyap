@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLive } from "@/lib/live-client";
+import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
 import { GAME_TITLE, STEP_REVEAL_MS, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
@@ -94,16 +95,18 @@ export default function GameHub() {
 
     const load = useCallback(async (v?: number) => {
         try {
-            const res = await fetch(v ? `/api/game?v=${v}` : "/api/game");
+            const res = await fetchTimed(v ? `/api/game?v=${v}` : "/api/game");
             const data = (await res.json().catch(() => null)) as GameState | null;
-            if (!res.ok || !data) return;
+            if (!res.ok || !data) return false;
             // CDN'den gelen cevap Age saniye eski: saati ona göre düzelt
             const age = Number(res.headers.get("age")) || 0;
             const offset = data.now + age * 1000 - Date.now();
             setClock((c) => (c.precise ? c : { offset, precise: false }));
             setState((s) => newerState(s, data));
+            return true;
         } catch {
             // Sessiz geç, bir sonraki turda tekrar dener
+            return false;
         }
     }, []);
 
@@ -128,8 +131,9 @@ export default function GameHub() {
     const awaitingPrize = state?.prizeOn !== false && !!round?.winner && !round.prize;
     const amPlayer = !!me && me.session === session?.id;
     const fast = running && (round?.kind === "race" || round?.kind === "tug");
-    useEffect(() => {
-        const every = fast
+    usePoll(
+        load,
+        fast
             ? LIVE_POLL_MS
             : awaitingPrize
               ? live ? 7000 : ROUND_POLL_MS
@@ -145,12 +149,8 @@ export default function GameHub() {
                       : NOLIVE_VIEWER_MS
                 : live
                   ? IDLE_POLL_MS
-                  : FALLBACK_POLL_MS;
-        const timer = setInterval(() => {
-            if (!document.hidden) void load();
-        }, every);
-        return () => clearInterval(timer);
-    }, [load, fast, running, awaitingPrize, session, live, amPlayer]);
+                  : FALLBACK_POLL_MS
+    );
 
     // Sorunun açılış / kapanış ve bitiş anında beklemeden sor (sürüm: o an, herkeste aynı)
     const serverNow = state?.now ?? 0;

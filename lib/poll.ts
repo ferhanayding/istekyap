@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { sharedRead } from "@/lib/shared-read";
 import { POLL_RESULT_MS, type Poll } from "@/lib/poll-types";
 
 type Row = {
@@ -47,22 +48,25 @@ async function withCounts(row: Row): Promise<Poll> {
 }
 
 // Bir saniye bellekte durur: oylama sırasında herkes aynı anda sorar
-let cache: { poll: Poll | null; expires: number } | null = null;
+const pollRead = sharedRead(
+    async () => {
+        const row = await latestRow();
+        return row ? await withCounts(row) : null;
+    },
+    { ttl: 1000, staleMs: 60_000 }
+);
 export function clearPollCache() {
-    cache = null;
+    pollRead.clear();
 }
 
 // En son anket (bitmiş olsa da). Dashboard bunu kullanır.
-export async function getLatestPoll(opts: { fresh?: boolean } = {}): Promise<Poll | null> {
-    if (!opts.fresh && cache && Date.now() < cache.expires) return cache.poll;
-    const row = await latestRow();
-    const poll = row ? await withCounts(row) : null;
-    cache = { poll, expires: Date.now() + 1000 };
-    return poll;
+// fresh: şimdi okunur. since: canlı sinyalin sürümü.
+export async function getLatestPoll(opts: { fresh?: boolean; since?: number } = {}): Promise<Poll | null> {
+    return (await pollRead.get(opts.fresh ? { since: Date.now(), strict: true } : { since: opts.since })).value;
 }
 
 // Ziyaretçinin gördüğü: açık anket, ya da az önce bitmiş olan (kazanan görünsün)
-export async function getVisiblePoll(opts: { fresh?: boolean } = {}): Promise<Poll | null> {
+export async function getVisiblePoll(opts: { since?: number } = {}): Promise<Poll | null> {
     const poll = await getLatestPoll(opts);
     if (!poll) return null;
     if (poll.closedAt && Date.now() - new Date(poll.closedAt).getTime() > POLL_RESULT_MS) {

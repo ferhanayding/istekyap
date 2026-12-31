@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { notifyLive } from "@/lib/live-server";
 import { finishRequest } from "@/lib/plays";
+import { sharedRead } from "@/lib/shared-read";
 import {
     DEFAULT_REQUEST_LIMIT,
     DEFAULT_REQUEST_WINDOW_MIN,
@@ -34,8 +35,9 @@ export type AppState = {
     readAt: number;
 };
 
-// 2 saniye bellekte durur, her istekte veritabanına gidilmez
-let cache: { state: AppState; expires: number } | null = null;
+// 2 saniye bellekte durur, aynı anda soranlar tek okumayı paylaşır. Veritabanı cevap vermezse
+// son bilinen hâl 5 dk daha geçerli: site "kapalı" görünmesin
+const stateRead = sharedRead(readState, { ttl: 2_000, staleMs: 5 * 60_000 });
 
 // Süresi dolan şarkıyı kapat. Çalan bir istekse "Çalındı"ya düşer
 async function expireNowPlaying(id: string) {
@@ -56,11 +58,14 @@ async function expireNowPlaying(id: string) {
     notifyLive("state", "requests");
 }
 
+// fresh: dashboard, şimdi okunur ve okunamazsa hata verir. since: canlı sinyalin sürümü.
 export async function getAppState(
-    opts: { fresh?: boolean } = {}
+    opts: { fresh?: boolean; since?: number } = {}
 ): Promise<AppState> {
-    if (!opts.fresh && cache && Date.now() < cache.expires) return cache.state;
+    return (await stateRead.get(opts.fresh ? { since: Date.now(), strict: true } : { since: opts.since })).value;
+}
 
+async function readState(): Promise<AppState> {
     // Sorgudan önceki an: bu andan önce yazılan her şey cevapta vardır
     const readAt = Date.now();
     const [s, p] = await Promise.all([
@@ -89,7 +94,7 @@ export async function getAppState(
         nowPlayingCover = null;
     }
 
-    const state: AppState = {
+    return {
         ...readFlags(s.data),
         nightStartedAt: s.data?.night_started_at ?? null,
         nightEndedAt: s.data?.night_ended_at ?? null,
@@ -99,8 +104,6 @@ export async function getAppState(
         played: (p.data ?? []).map((r) => String(r.spotify_id)),
         readAt,
     };
-    cache = { state, expires: Date.now() + 2_000 };
-    return state;
 }
 
 type FlagRow = {
@@ -138,5 +141,5 @@ export function readFlags(row: FlagRow) {
 }
 
 export function clearAppStateCache() {
-    cache = null;
+    stateRead.clear();
 }
