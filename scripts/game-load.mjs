@@ -15,10 +15,11 @@ let queries = 0;
 function from(name) {
     const table = tables[name], filters = [], order = [];
     assert(table);
-    let single=false, start=0, end=1000, patch, insert;
+    let single=false, start=0, end=1000, patch, insert, lastRound;
     return {
-        select(){return this},
-        limit(n){end=n;return this},
+        // game_rounds(*): last round of the session comes with it
+        select(cols){lastRound=/game_rounds\(\*\)/.test(cols??'');return this},
+        limit(n,opt){if(!opt?.referencedTable)end=n;return this},
         range(a,b){start=a;end=b+1;return this},
         eq(k,v){filters.push(r=>r[k]===v);return this},
         neq(k,v){filters.push(r=>r[k]!==v);return this},
@@ -26,7 +27,7 @@ function from(name) {
         gt(k,v){filters.push(r=>r[k]>v);return this},
         is(k,v){return this.eq(k,v)},
         in(k,v){filters.push(r=>v.includes(r[k]));return this},
-        order(k,opt){order.push([k,opt?.ascending===false?-1:1]);return this},
+        order(k,opt){if(!opt?.referencedTable)order.push([k,opt?.ascending===false?-1:1]);return this},
         single(){single=true;return this},
         maybeSingle(){return this.single()},
         update(o){patch=o;return this},
@@ -46,10 +47,24 @@ function from(name) {
                 }
                 if(patch) rows.forEach(r=>Object.assign(r,patch));
                 for(const [k,d] of order.reverse())rows.sort((a,b)=>a[k]===b[k]?0:a[k]>b[k]?d:-d);
+                if(lastRound)rows=rows.map(r=>({...r,game_rounds:tables.game_rounds.filter(o=>o.session_id===r.id)
+                    .sort((a,b)=>a.created_at<b.created_at?1:-1).slice(0,1)}));
                 return {count:rows.length,data:structuredClone(single?rows[0]??null:rows.slice(start,end))};
             }).then(resolve,reject);
         }
     };
+}
+// supabase/yaris-toplu.sql. NO_TAP_SQL=1: file not run yet, one update per phone.
+async function rpc(name,args){
+    if(name!=='game_tap_many')return {data:new Date().toISOString()};
+    queries++;
+    await wait(20);
+    if(process.env.NO_TAP_SQL)return {error:{code:'PGRST202'}};
+    for(const {device_id,score} of args.p_rows){
+        const row=tables.game_entries.find(r=>r.round_id===args.p_round&&r.device_id===device_id);
+        if(row&&row.score<score)row.score=score;
+    }
+    return {data:null};
 }
 const ctx=new AsyncLocalStorage();
 const modules=new Map(Object.entries({
@@ -57,7 +72,7 @@ const modules=new Map(Object.entries({
     // No dictionary requests from the test
     '@/lib/tdk':{lookupTdk:async()=>null},
     '@/lib/device':{readDeviceId:()=>ctx.getStore(),getOrCreateDeviceId:()=>ctx.getStore()},
-    '@/lib/supabase-admin':{supabaseAdmin:{from,rpc:async()=>({data:new Date().toISOString()})}},
+    '@/lib/supabase-admin':{supabaseAdmin:{from,rpc}},
     '@/lib/live-server':{notifyLive(){}}
 }));
 function load(id){

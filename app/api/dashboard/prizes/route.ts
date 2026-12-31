@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         // Çarkı aç / kapat: kapalıyken kazanana ödülü grup sahneden söyler
         const { error } = await db.from("app_state").update({ prize_on: body.on }).eq("id", 1);
         if (error) return dbError(error);
-        clearGameCache();
+        clearGameCache(true);
         notifyLive("game");
     } else if (body?.action === "spin" && typeof body.round === "string" &&
         /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.round)) {

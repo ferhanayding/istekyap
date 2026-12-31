@@ -6,7 +6,8 @@ import { gameNow, tapRace } from "@/lib/game";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // At yarışı: telefon saniyede bir toplam dokunuş sayısını yollar.
-// Cevaptaki now: telefon geri sayımı sunucu saatine göre ayarlar.
+// Cevaptaki now: telefon geri sayımı sunucu saatine göre ayarlar. İsteğin sunucudaki süresinin
+// ortasıdır: telefon gidiş dönüşün ortasıyla karşılaştırır, dokunuşların toplanma payı saati kaydırmaz.
 export async function POST(req: NextRequest) {
     const deviceId = await readDeviceId();
     const body = await req.json().catch(() => null);
@@ -27,9 +28,10 @@ export async function POST(req: NextRequest) {
     if (!limit.ok) return NextResponse.json({ ok: false, now: await gameNow() }, { status: 429 });
 
     try {
+        const received = await gameNow();
         const result = await tapRace(deviceId, round, taps);
         return NextResponse.json(
-            { ok: !!result, taps: result?.taps ?? null, now: await gameNow() },
+            { ok: !!result, taps: result?.taps ?? null, now: Math.round((received + (await gameNow())) / 2) },
             { headers: { "Cache-Control": "no-store" } }
         );
     } catch (e) {

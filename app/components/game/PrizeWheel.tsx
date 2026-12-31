@@ -40,7 +40,7 @@ function Spin({ spin, winner, offset, close }: {
     const item = (i: number) => spin.items[i] ?? { label: "?", icon: "🎁" };
     return createPortal(
         <dialog ref={dialog} aria-label={t("Ödül çarkı")} onCancel={close}
-            className="fixed inset-0 m-auto max-h-[94dvh] w-[min(92vw,390px)] rounded-3xl border border-line bg-surface p-5 text-center text-ink shadow-2xl backdrop:bg-black/85">
+            className="fixed inset-0 m-auto max-h-[94dvh] w-[min(92vw,390px)] overflow-x-hidden rounded-3xl border border-line bg-surface p-5 text-center text-ink shadow-2xl backdrop:bg-black/85">
             <button type="button" aria-label={t("Kapat")} onClick={close}
                 className="absolute top-2 right-2 size-10 rounded-full text-2xl text-muted">×</button>
             <p className="text-xs font-bold tracking-widest text-accent uppercase">{t("Ödül çarkı")}</p>

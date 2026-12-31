@@ -204,9 +204,20 @@ const rowsRead = sharedRead(readRows, { ttl: 1000, staleMs: 20_000 });
 // Herkese giden oyun hâli: oturum, tur, oyuncular, cevaplar
 const gameRead = sharedRead(readGame, { ttl: 1000, staleMs: 20_000 });
 
-export function clearGameCache() {
+// Ödül çarkı anahtarı nadiren değişir: her okumada ayrı istek harcanmaz
+const prizeRead = sharedRead(readPrizeOn, { ttl: 5_000, staleMs: 60_000 });
+
+export function clearGameCache(prizeSwitch = false) {
     rowsRead.clear();
     gameRead.clear();
+    if (prizeSwitch) prizeRead.clear();
+}
+
+async function readPrizeOn(): Promise<boolean> {
+    const { data, error } = await db.from("app_state").select("prize_on").eq("id", 1).maybeSingle();
+    // 42703: oduller.sql çalıştırılmadıysa sütun yok, çark eskisi gibi açık sayılır
+    if (error && error.code !== "42703") throw error;
+    return (data as { prize_on?: boolean } | null)?.prize_on !== false;
 }
 
 async function rows(fresh = false) {
@@ -214,29 +225,27 @@ async function rows(fresh = false) {
 }
 
 async function readRows() {
+    // Oturum ve son turu tek istekte gelir
     const s = await db
         .from("game_sessions")
-        .select("id, status, created_at")
+        .select("id, status, created_at, game_rounds(*)")
         .eq("status", "open")
         .order("created_at", { ascending: false })
         .limit(1)
+        .order("created_at", { referencedTable: "game_rounds", ascending: false })
+        .limit(1, { referencedTable: "game_rounds" })
         .maybeSingle();
     if (s.error && !isGameTableMissing(s.error)) throw s.error;
-    const session = (s.data as SessionRow | null) ?? null;
+    const row = s.data as (SessionRow & { game_rounds: RoundRow[] }) | null;
+    const session: SessionRow | null = row && { id: row.id, status: row.status, created_at: row.created_at };
 
     let round: RoundRow | null = null;
     let prizeOn = true;
-    if (session) {
-        const [r, p] = await Promise.all([
-            db.from("game_rounds").select("*").eq("session_id", session.id)
-                .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-            // oduller.sql çalıştırılmadıysa sütun yok: çark eskisi gibi açık sayılır
-            db.from("app_state").select("prize_on").eq("id", 1).maybeSingle(),
-        ]);
-        if (r.error) throw r.error;
-        prizeOn = (p.data as { prize_on?: boolean } | null)?.prize_on !== false;
+    if (row) {
+        prizeOn = await prizeRead.get().then((p) => p.value, () => true);
         // Son tur kaldırıldığında daha eski kazananı ve ödülü yeniden gösterme.
-        round = r.data?.status === "cancelled" ? null : r.data as RoundRow | null;
+        const last = row.game_rounds[0] ?? null;
+        round = last?.status === "cancelled" ? null : last;
         // Çoktan biten challenge'ın sonucu artık gösterilmez
         if (
             round?.status === "finished" &&
@@ -1032,6 +1041,56 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
     throw new GameError("Katılınamadı, tekrar dene.");
 }
 
+// Yarış dokunuşları: aynı anda gelenler tek istekte yazılır (supabase/yaris-toplu.sql). Supabase'i
+// yoran SQL değil istek sayısı (her istekte anahtarı baştan doğruluyor): 55 telefon saniyede 55
+// istek yerine birkaç istek olur. Süren yazma bitmeden yenisi başlamaz: veritabanı yavaşlarsa
+// dokunuşlar sıradaki pakette birikir, istekler üst üste binmez.
+const TAP_BATCH_MS = 300;
+const tapBatches = new Map<string, { scores: Map<string, number>; saved: Promise<void> }>();
+let tapWrite: Promise<unknown> = Promise.resolve();
+let tapSqlMissingUntil = 0;
+
+function saveTaps(roundId: string, deviceId: string, score: number): Promise<void> {
+    let batch = tapBatches.get(roundId);
+    if (!batch) {
+        const scores = new Map<string, number>();
+        const previous = tapWrite.catch(() => {});
+        const saved = Promise.all([previous, new Promise((r) => setTimeout(r, TAP_BATCH_MS))]).then(() => {
+            tapBatches.delete(roundId);
+            return writeTaps(roundId, scores);
+        });
+        batch = { scores, saved };
+        tapBatches.set(roundId, batch);
+        tapWrite = saved;
+    }
+    batch.scores.set(deviceId, Math.max(score, batch.scores.get(deviceId) ?? 0));
+    return batch.saved;
+}
+
+async function writeTaps(roundId: string, scores: Map<string, number>): Promise<void> {
+    if (Date.now() >= tapSqlMissingUntil) {
+        const { error } = await db.rpc("game_tap_many", {
+            p_round: roundId,
+            p_rows: [...scores].map(([device_id, score]) => ({ device_id, score })),
+        });
+        if (!error) return;
+        // yaris-toplu.sql çalıştırılmadıysa her telefon ayrı istekle yazılır, 1 dk sonra yeniden bakılır
+        if (error.code !== "PGRST202") throw error;
+        tapSqlMissingUntil = Date.now() + 60_000;
+    }
+    const results = await Promise.all(
+        [...scores].map(([deviceId, score]) =>
+            db
+                .from("game_entries")
+                .update({ score })
+                .eq("round_id", roundId)
+                .eq("device_id", deviceId)
+                .lt("score", score)
+        )
+    );
+    for (const { error } of results) if (error) throw error;
+}
+
 // Yarış: telefon şimdiye kadarki toplam dokunuşunu yollar. Saniyede RACE_MAX_TPS'den fazlası sayılmaz,
 // sayı sadece ileri gider. İlk varan olursa yarışın kalanı RACE_AFTER_FIRST_MS.
 export async function tapRace(deviceId: string, roundId: string, taps: number) {
@@ -1050,39 +1109,36 @@ export async function tapRace(deviceId: string, roundId: string, taps: number) {
     const goal = round.data.goal ?? RACE_GOAL;
     const cap = tapCap(Math.min(now, ms(round.ends_at)) - start, goal);
     const credited = Math.min(Math.floor(Math.max(0, taps)), cap);
-    const { error } = await db
+    if (credited < goal) {
+        if (credited > 0) await saveTaps(roundId, deviceId, credited);
+        return { taps: credited };
+    }
+
+    // Bitiren paketi beklemez: sayısı ve bitiş anı hemen, tek istekte yazılır
+    const { data: done, error } = await db
         .from("game_entries")
-        .update({ score: credited })
+        .update({ score: credited, finished_at: new Date(now).toISOString() })
         .eq("round_id", roundId)
         .eq("device_id", deviceId)
-        .lt("score", credited);
+        .is("finished_at", null)
+        .select("player_id")
+        .maybeSingle();
     if (error) throw error;
-
-    if (credited >= goal) {
-        const { data: done, error: e2 } = await db
-            .from("game_entries")
-            .update({ finished_at: new Date(now).toISOString() })
-            .eq("round_id", roundId)
-            .eq("device_id", deviceId)
-            .is("finished_at", null)
-            .select("player_id")
+    // Bitiş zaten bu kadar yakına çekildiyse yeniden denenmez
+    if (done && ms(round.ends_at) > now + RACE_AFTER_FIRST_MS) {
+        const endSoon = new Date(now + RACE_AFTER_FIRST_MS).toISOString();
+        const { data: shortened, error: e2 } = await db
+            .from("game_rounds")
+            .update({ ends_at: endSoon })
+            .eq("id", roundId)
+            .eq("status", "running")
+            .gt("ends_at", endSoon)
+            .select("id")
             .maybeSingle();
         if (e2) throw e2;
-        if (done) {
-            const endSoon = new Date(now + RACE_AFTER_FIRST_MS).toISOString();
-            const { data: shortened, error: e3 } = await db
-                .from("game_rounds")
-                .update({ ends_at: endSoon })
-                .eq("id", roundId)
-                .eq("status", "running")
-                .gt("ends_at", endSoon)
-                .select("id")
-                .maybeSingle();
-            if (e3) throw e3;
-            if (shortened) {
-                clearGameCache();
-                notifyLive("game");
-            }
+        if (shortened) {
+            clearGameCache();
+            notifyLive("game");
         }
     }
     return { taps: credited };

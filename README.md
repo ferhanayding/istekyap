@@ -122,6 +122,7 @@ Sonradan eklenenler yerel `supabase/` klasöründe durur. Klasör `.gitignore`'d
 12. `supabase/onbellek.sql` — `playlist_snapshot` ve `lyrics_cache`: playlist ve şarkı sözleri veritabanında saklanır, kalabalık gecede Spotify'a ve LRCLIB'e tekrar tekrar gidilmez. Çalıştırılmadıysa her şey eskisi gibi doğrudan Spotify ve LRCLIB'den gelir
 13. `supabase/oyunlar.sql` — `game_sessions`, `game_players`, `game_rounds`, `game_entries`, `game_now()`: "Kim Hediye Kazanmak İster?". Çalıştırılmadıysa oyunlar kapalı kalır (dashboard uyarır). Daha önce çalıştırıldıysa yeni oyunlar için bir kez daha çalıştır (tekrar çalıştırmak zararsız): soru maçları için `step` sütunu ve birincil anahtar, tahmin sütunu, oyun türü kısıtının kaldırılması (türü uygulama denetler, yeni oyunlar için SQL gerekmez), oyun saati.
     - `supabase/oyun-kontenjan.sql` dosyasını da bir kez çalıştır. Aynı anda farklı sunuculara gelen katılımlarda 60 kişi sınırını veritabanı uygular.
+    - `supabase/yaris-toplu.sql` — `game_tap_many()`: at yarışında aynı anda gelen dokunuşlar tek istekte yazılır. Çalıştırılmadıysa her telefon ayrı istekle yazılır; yarış yine oynanır ama kalabalıkta ekranlar geç güncellenir.
 14. `supabase/oduller.sql` — Ödül çarkı için gece ve oyun tablolarından sonra bir kez çalıştırılır. Stok alanlarını, yeni gece tetikleyicisini ve `spin_prize` işlemini ekler.
 
 ### Ziyaretçi tarafındaki küçük özellikler
