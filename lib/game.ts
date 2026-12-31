@@ -11,8 +11,12 @@ import { GUESSES } from "@/lib/game-guesses";
 import { instaQuestions, type InstaCategory } from "@/lib/game-insta";
 import { WORD_LETTERS, judge, needsLookup, wordKey, type Verdict, type WordRow } from "@/lib/game-words";
 import { lookupTdk } from "@/lib/tdk";
+import { SHOW_BAND, hasBandName } from "@/lib/brand";
 import {
     COUNTDOWN_MS,
+    SWIPE_GRACE_MS,
+    ANSWER_GRACE_MS,
+    RESULT_BUFFER_MS,
     GAME_MAX_PLAYERS,
     GUESS_ANSWER_MS,
     TEN_MAX_MS,
@@ -53,7 +57,7 @@ import {
     type WordsRound,
 } from "@/lib/game-types";
 
-// "Kim Sarhoş Olmak İster?" (supabase/oyunlar.sql). Akış: dashboard "Oyunu aç" → ziyaretçiler bir
+// "Kim Hediye Kazanmak İster?" (supabase/oyunlar.sql). Akış: dashboard "Oyunu aç" → ziyaretçiler bir
 // isimle katılır → dashboard challenge başlatır (yarış / çark / soru / kim daha yakın, en fazla 30 sn) → kazanan
 // herkesin ekranında ve dashboard'da. Yarışta dokunuşlar saniyede bir toplu gelir.
 
@@ -144,6 +148,7 @@ async function readDbClock(): Promise<{ dbNow: number; mid: number } | null> {
     const t2 = Date.now();
     const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/`, {
         method: "HEAD",
+        signal: AbortSignal.timeout(2_000),
         headers: { apikey: process.env.SUPABASE_SECRET_KEY ?? "" },
         cache: "no-store",
     });
@@ -244,6 +249,22 @@ async function readRows() {
     return { session, round, prizeOn };
 }
 
+// Yalnız aynı anda bekleyen sorguları paylaş. Bir yazma sonrası eski listeyi kullanma.
+const pendingRosters = new Map<string, Promise<PlayerRow[]>>();
+function roster(sessionId: string) {
+    const pending = pendingRosters.get(sessionId);
+    if (pending) return pending;
+    const read = playersOf(sessionId).finally(() => {
+        if (pendingRosters.get(sessionId) === read) pendingRosters.delete(sessionId);
+    });
+    pendingRosters.set(sessionId, read);
+    return read;
+}
+
+// Oyuncu kimliği oturum boyunca sabit. Yanıt başına tüm listeyi indirmemek
+// için yalnız son oturumun doğrulanmış üyelerini kısa süre hatırla.
+let members: { sessionId: string; at: number; ids: Map<string, string> } | undefined;
+
 async function playersOf(sessionId: string): Promise<PlayerRow[]> {
     const { data, error } = await db
         .from("game_players")
@@ -252,7 +273,9 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
         .order("joined_at", { ascending: true })
         .limit(GAME_MAX_PLAYERS + 10);
     if (error) throw error;
-    return (data ?? []) as PlayerRow[];
+    const players = (data ?? []) as PlayerRow[];
+    members = { sessionId, at: Date.now(), ids: new Map(players.map(p => [p.device_id, p.player_id])) };
+    return players;
 }
 
 // guess ve step sütunları sadece gereken oyunda okunur: SQL yeniden çalıştırılmadıysa diğer
@@ -346,14 +369,14 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
 }
 
 // Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir
-async function settle(round: RoundRow, announce = false): Promise<RoundRow> {
+async function settle(round: RoundRow, announce = false): Promise<RoundRow | null> {
     if (round.status !== "running") return round;
     // İsim Şehir kendiliğinden bitmez, grubun düğmesini bekler
     if (round.kind === "words" && !announce) return round;
     const now = await gameNow();
     const grace = round.kind === "race" ? SWIPE_GRACE_MS
         : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
-    if (!announce && now <= ms(round.ends_at) + grace) return round;
+    if (!announce && now <= ms(round.ends_at) + grace + (grace ? RESULT_BUFFER_MS : 0)) return round;
     const entries = round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind);
     let winner: string | null;
     let data: RoundData | undefined;
@@ -374,20 +397,16 @@ async function settle(round: RoundRow, announce = false): Promise<RoundRow> {
         .maybeSingle();
     if (error) throw error;
     clearGameCache();
-    if (saved) notifyLive("game");
-    return (saved as RoundRow | null) ?? {
-        ...round,
-        data: data ?? round.data,
-        status: "finished",
-        finished_at: finishedAt,
-        winner_player_id: winner,
-    };
+    if (saved) {
+        notifyLive("game");
+        return saved as RoundRow;
+    }
+    // Başka bir sunucu önce bitirdiyse aynı sonucu göster.
+    const latest = await db.from("game_rounds").select("*").eq("id", round.id).maybeSingle();
+    if (latest.error) throw latest.error;
+    if (!latest.data || latest.data.status === "cancelled") return null;
+    return latest.data as RoundRow;
 }
-
-// İnternet gecikmesi payı: cevap sorunun kapanışından bu kadar sonra gelse de sayılır. Doğru cevap
-// bu pay bitince açıklanır (açıklanan cevabı görüp göndermek mümkün olmasın).
-const ANSWER_GRACE_MS = 500;
-const SWIPE_GRACE_MS = 1500;
 
 // Maçın sorunun açılmasından en fazla bu kadar önce telefona gider (telefon açılış anına kadar
 // gizler): soru herkeste tam zamanında belirsin
@@ -402,7 +421,7 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
     const finished = row.status === "finished";
     const closed = finished
         ? steps.length
-        : steps.filter((_, i) => now > stepCloses(start, i, answerMs) + ANSWER_GRACE_MS).length;
+        : steps.filter((_, i) => now > stepCloses(start, i, answerMs) + ANSWER_GRACE_MS + RESULT_BUFFER_MS).length;
     const out: MatchStep[] = [];
     for (let i = 0; i < steps.length; i++) {
         if (!finished && !reveal && now < stepOpens(start, i, answerMs) - STEP_LEAD_MS) break;
@@ -437,7 +456,7 @@ function toMatch(row: RoundRow, entries: EntryRow[], now: number, reveal: boolea
 }
 
 // ---- İsim Şehir ----
-// ends_at yazmanın sonu (herkes gönderince öne çekilir). Tur o anda bitmez: grup cevaplara bakar,
+// ends_at yazmanın sonu. Tur o anda bitmez: grup cevaplara bakar,
 // sonuç sadece dashboard'daki "Sonucu açıkla" ile çıkar.
 const closesOf = (row: RoundRow) => ms(row.ends_at);
 // Süre bitince telefonlar yazılanı kendiliğinden gönderir: hepsi aynı anda gelir, yavaş internete pay
@@ -565,7 +584,6 @@ export async function submitWords(deviceId: string, roundId: string, raw: Words)
     });
     if (error?.code === "23505") return {}; // zaten gönderdi
     if (error) throw error;
-    await endIfAllAnswered(roundId, session.id);
 
     const letter = round.data.letter ?? "";
     return Object.fromEntries(Object.entries(words).filter(([c, t]) => needsLookup(c as WordCategory, t, letter)));
@@ -652,7 +670,7 @@ function toRound(
         finishedAt: row.finished_at,
         winner: row.winner_player_id ? byId.get(row.winner_player_id) ?? null : null,
     };
-    if (finished && row.prize) {
+    if (finished && row.prize?.items) {
         const { index, start } = row.prize;
         const items = recordItems(row.prize);
         round.prize = { index, start, weights: weights(items), items: items.map(({ label, icon }) => ({ label, icon })) };
@@ -699,13 +717,21 @@ async function readGame() {
 
 // since: canlı sinyalin sürümü (lib/shared-read). reveal: dashboard, her zaman taze okunur.
 export async function getGameState(
-    opts: { since?: number; reveal?: boolean } = {}
+    opts: { since?: number; reveal?: boolean; deviceId?: string } = {}
 ): Promise<GameState & { stale: boolean }> {
     const { value: r, stale } = await gameRead.get(
         opts.reveal ? { since: Date.now(), strict: true } : { since: opts.since }
     );
     if (!r.session) return { now: await gameNow(), session: null, round: null, prizeOn: r.prizeOn, stale };
     const { round, players, entries } = r;
+    // Ortak okumadan sonra kişiselleştir. Lobiye isim, soru, sonuç ve ödül gönderme.
+    const self = opts.deviceId ? players.find(p => p.device_id === opts.deviceId) : undefined;
+    if (!opts.reveal && !self) {
+        return {
+            now: await gameNow(), stale, prizeOn: false, round: null,
+            session: { id: r.session.id, count: players.length, players: [] },
+        };
+    }
     // Kararlar sadece dashboard'a, tur sürerken gider (bitince tura yazılıdır)
     const known =
         opts.reveal && round?.kind === "words" && round.status === "running" ? await wordRows(entries) : [];
@@ -714,7 +740,7 @@ export async function getGameState(
         now: await gameNow(),
         prizeOn: r.prizeOn,
         stale,
-        session: { id: r.session.id, players: pub },
+        session: { id: r.session.id, players: pub, selfId: self?.player_id },
         round: round ? toRound(round, entries, pub, r.now, !!opts.reveal, known) : null,
     };
 }
@@ -787,7 +813,7 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
             throw new GameError("Ödül çarkının bitmesini bekle.");
         const current = await settle(r.round);
         const now0 = await gameNow();
-        if (current.status === "running") {
+        if (current?.status === "running") {
             throw new GameError(
                 current.kind === "words" && now0 >= closesOf(current)
                     ? "Önce İsim Şehir'in sonucunu açıkla."
@@ -909,7 +935,10 @@ async function pickLetter(sessionId: string): Promise<string> {
 // "always" işaretli bilgi sorusu bu oturumda sorulmadıysa maçın sonuna kesin girer.
 async function pickQuestions(kind: "quiz" | "closest", total: number, n: number, majority: boolean): Promise<number[]> {
     const used = new Set(await usedQuestions(kind, majority));
-    const all = Array.from({ length: total }, (_, i) => i);
+    // Grubun adı gizliyken adının geçtiği sorular sorulmaz
+    const hidden = (i: number) =>
+        !SHOW_BAND && kind === "quiz" && !majority && hasBandName(QUESTIONS[i].q + QUESTIONS[i].a);
+    const all = Array.from({ length: total }, (_, i) => i).filter((i) => !hidden(i));
     const fresh = shuffle(all.filter((i) => !used.has(i)));
     const old = shuffle(all.filter((i) => used.has(i)));
     const size = Math.max(1, Math.min(n, total));
@@ -937,7 +966,7 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
     if (wanted) checkName(wanted);
 
     for (let attempt = 0; attempt < 6; attempt++) {
-        const players = await playersOf(sessionId);
+        const players = await roster(sessionId);
         const mine = players.find((p) => p.device_id === deviceId);
         const taken = (name: string) =>
             players.some(
@@ -974,9 +1003,12 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
             device_id: deviceId,
             player_id: shortId(),
             name,
-            color: COLORS[players.length % COLORS.length],
+            color: COLORS[Math.floor(Math.random() * COLORS.length)],
         };
         const { error } = await db.from("game_players").insert(player);
+        pendingRosters.delete(sessionId);
+        if (error?.code === "P0040") throw new GameError("Oyun doldu.");
+        if (error?.code === "P0041") throw new GameError("Şu an açık oyun yok.");
         if (error?.code === "23505") {
             // Aynı anda aynı isim ya da aynı telefondan iki dokunuş: baştan bak
             if (wanted && attempt > 0) throw new GameError("Bu isim alınmış, başka bir isim yaz.");
@@ -1003,12 +1035,18 @@ export async function joinGame(deviceId: string, rawName?: string): Promise<MyPl
 // Yarış: telefon şimdiye kadarki toplam dokunuşunu yollar. Saniyede RACE_MAX_TPS'den fazlası sayılmaz,
 // sayı sadece ileri gider. İlk varan olursa yarışın kalanı RACE_AFTER_FIRST_MS.
 export async function tapRace(deviceId: string, roundId: string, taps: number) {
-    const { round } = await rows();
-    if (!round || round.id !== roundId || round.kind !== "race" || round.status !== "running") return null;
+    const { session, round } = await rows();
+    if (!session || !round || round.id !== roundId || round.kind !== "race" || round.status !== "running") return null;
     const now = await gameNow();
     const start = ms(round.starts_at);
     if (now < start || now > ms(round.ends_at) + SWIPE_GRACE_MS) return null;
 
+    try {
+        await joinedPlayer(session.id, deviceId);
+    } catch (e) {
+        if (e instanceof GameError) return null;
+        throw e;
+    }
     const goal = round.data.goal ?? RACE_GOAL;
     const cap = tapCap(Math.min(now, ms(round.ends_at)) - start, goal);
     const credited = Math.min(Math.floor(Math.max(0, taps)), cap);
@@ -1032,21 +1070,26 @@ export async function tapRace(deviceId: string, roundId: string, taps: number) {
         if (e2) throw e2;
         if (done) {
             const endSoon = new Date(now + RACE_AFTER_FIRST_MS).toISOString();
-            const { error: e3 } = await db
+            const { data: shortened, error: e3 } = await db
                 .from("game_rounds")
                 .update({ ends_at: endSoon })
                 .eq("id", roundId)
-                .gt("ends_at", endSoon);
+                .eq("status", "running")
+                .gt("ends_at", endSoon)
+                .select("id")
+                .maybeSingle();
             if (e3) throw e3;
-            clearGameCache();
-            notifyLive("game");
+            if (shortened) {
+                clearGameCache();
+                notifyLive("game");
+            }
         }
     }
     return { taps: credited };
 }
 
 // Soru, kim daha yakın ve tam 10 saniye: ilk cevap geçerli. Maçta her soruya bir cevap; cevap o
-// sorunun süresi içinde gelmeli. Herkes cevapladıysa erken biter (maçta son soruda).
+// sorunun süresi içinde gelmeli. Süre sabit: cevap başına iki ayrı sayım sorgusu yapılmaz.
 async function submitAnswer(
     deviceId: string,
     roundId: string,
@@ -1065,6 +1108,9 @@ async function submitAnswer(
     let closes = ms(round.ends_at);
     if (isMatch(kind)) {
         if (!Number.isInteger(step) || step < 0 || step >= steps) throw new GameError("Geçersiz istek.");
+        if ("choice" in answer && answer.choice >= (round.data.steps?.[step].options?.length ?? 0)) {
+            throw new GameError("Geçersiz istek.");
+        }
         opens = stepOpens(start, step, answerMsOf(round));
         closes = stepCloses(start, step, answerMsOf(round));
     }
@@ -1090,38 +1136,15 @@ async function submitAnswer(
     });
     if (error?.code === "23505") return; // zaten cevapladı: ilk cevap geçerli
     if (error) throw error;
-
-    // Herkes cevapladıysa beklemeden bitir (maçta sadece son soruda; aradaki sorular sabit sürede)
-    if (isMatch(kind) && step !== steps - 1) return;
-    await endIfAllAnswered(roundId, session.id, isMatch(kind) ? step : undefined);
 }
 
 async function joinedPlayer(sessionId: string, deviceId: string): Promise<string> {
-    const { data, error } = await db
-        .from("game_players")
-        .select("player_id")
-        .eq("session_id", sessionId)
-        .eq("device_id", deviceId)
-        .maybeSingle();
-    if (error) throw error;
+    const known = members?.sessionId === sessionId && Date.now() - members.at < 30_000
+        ? members.ids.get(deviceId) : null;
+    if (known) return known;
+    const data = (await roster(sessionId)).find(p => p.device_id === deviceId);
     if (!data) throw new GameError("Önce oyuna katıl.");
     return data.player_id;
-}
-
-async function endIfAllAnswered(roundId: string, sessionId: string, step?: number) {
-    let answeredQ = db.from("game_entries").select("device_id", { count: "exact", head: true }).eq("round_id", roundId);
-    if (step !== undefined) answeredQ = answeredQ.eq("step", step);
-    const [answered, joined] = await Promise.all([
-        answeredQ,
-        db.from("game_players").select("device_id", { count: "exact", head: true }).eq("session_id", sessionId),
-    ]);
-    if ((answered.count ?? 0) >= (joined.count ?? Infinity)) {
-        const endSoon = new Date((await gameNow()) + 800).toISOString();
-        await db.from("game_rounds").update({ ends_at: endSoon }).eq("id", roundId).gt("ends_at", endSoon);
-        clearGameCache();
-        // Telefonlar bitiş anını bilip o an sorar; yeni bitiş anını öğrensinler
-        notifyLive("game");
-    }
 }
 
 export const answerQuiz = (deviceId: string, roundId: string, step: number, choice: number) =>

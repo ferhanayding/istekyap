@@ -160,8 +160,8 @@ export function RoundShell({
             <div className="relative flex h-full w-full max-w-[480px] flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
                 <div className="flex shrink-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] font-bold uppercase tracking-[2px] text-accent">
-                            🍻 {GAME_TITLE}
+                        <p className="truncate text-xs font-bold text-accent">
+                            🎁 {GAME_TITLE}
                         </p>
                         <h2 className="truncate text-lg font-extrabold tracking-tight">{title}</h2>
                     </div>

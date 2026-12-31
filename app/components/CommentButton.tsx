@@ -7,6 +7,7 @@ import { isBlockedComment } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
 import { COMMENT_SENT_EVENT, hasLink } from "@/lib/visitor-types";
+import { SHOW_BAND } from "@/lib/brand";
 import { INSTAGRAM_URL, InstagramIcon } from "./Instagram";
 
 const LABELS: MsgKey[] = ["Çok kötü", "Kötü", "Fena değil", "İyi", "Harika"];
@@ -162,17 +163,19 @@ export default function CommentButton() {
                                             ? t("Yorumun Yorumlar sekmesinde herkese görünüyor.")
                                             : t("Puanın bize ulaştı.")}
                                     </p>
-                                    <a
-                                        href={INSTAGRAM_URL}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="mt-6 flex h-11 items-center gap-2 rounded-full bg-[linear-gradient(90deg,#833AB4,#C13584_70%,#D6306F)] px-5 text-sm font-bold text-white transition hover:brightness-110 active:scale-95"
-                                    >
-                                        <span>
-                                            <InstagramIcon size={17} />
-                                        </span>
-                                        {t("Bizi Instagram'da takip et")}
-                                    </a>
+                                    {SHOW_BAND && (
+                                        <a
+                                            href={INSTAGRAM_URL}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="mt-6 flex h-11 items-center gap-2 rounded-full bg-[linear-gradient(90deg,#833AB4,#C13584_70%,#D6306F)] px-5 text-sm font-bold text-white transition hover:brightness-110 active:scale-95"
+                                        >
+                                            <span>
+                                                <InstagramIcon size={17} />
+                                            </span>
+                                            {t("Bizi Instagram'da takip et")}
+                                        </a>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={close}

@@ -4,13 +4,14 @@ import PrizePanel from "./PrizePanel";
 import PrizeWheel from "../game/PrizeWheel";
 import Ranking from "../game/Ranking";
 import { DISPLAY_MS } from "@/lib/prizes";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Play, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import {
     COUNTDOWN_MS,
     GAME_TITLE,
+    GAME_MAX_PLAYERS,
     GUESS_ANSWER_MS,
     MATCH_SIZES,
     QUIZ_ANSWER_MS,
@@ -124,7 +125,34 @@ function wordsLead([first, second]: Standing[]): string | null {
     return `Puanlar eşit, ${(gap / 1000).toFixed(2).replace(".", ",")} sn önce gönderdiği için kazandı`;
 }
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
+function dashboardReader(read: () => Promise<boolean>) {
+    // Sinyal ve zamanlayıcı aynı anda gelirse ikinci okuma açma. Yönetim
+    // işleminden önce başlamış bir okuma varsa ardından bir defa yenile.
+    let active: Promise<boolean> | null = null;
+    let refresh = false;
+    return (force = false) => {
+        if (active) {
+            if (force) refresh = true;
+            return active;
+        }
+        async function drain() {
+            try {
+                let ok: boolean;
+                do {
+                    refresh = false;
+                    ok = await read();
+                } while (refresh);
+                return ok;
+            } finally {
+                active = null;
+            }
+        }
+        active = drain();
+        return active;
+    };
+}
+
+// Dashboard → Sistem → Kim Hediye Kazanmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
 export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; onDirty: (dirty: boolean) => void }) {
     const [state, setState] = useState<DashState | null>(null);
@@ -138,7 +166,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     const [insta, setInsta] = useState<InstaCategory>("karisik");
     const toast = useToast();
 
-    const load = useCallback(async () => {
+    const read = useCallback(async () => {
         try {
             const res = await fetchTimed("/api/dashboard/game", { cache: "no-store" });
             const data = (await res.json().catch(() => null)) as (DashState & { error?: string }) | null;
@@ -156,14 +184,16 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
         }
     }, []);
 
-    useLive("game", () => void load(), { whenHidden: true });
+    const load = useMemo(() => dashboardReader(read), [read]);
+
+    useLive("game", () => void load(true), { whenHidden: true });
 
     const running = state?.round?.status === "running";
     const hasSession = !!state?.session;
     useEffect(() => {
         const first = setTimeout(() => void load(), 0);
         return () => clearTimeout(first);
-    }, [load, running, hasSession]);
+    }, [load]);
     usePoll(load, running ? 1000 : hasSession ? 2000 : 15000, true);
 
     useEffect(() => {
@@ -180,7 +210,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
         if (confirmText && !window.confirm(confirmText)) return;
         setBusy(true);
         try {
-            const res = await fetch("/api/dashboard/game", {
+            const res = await fetchTimed("/api/dashboard/game", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(body),
@@ -189,10 +219,10 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                 const data = (await res.json().catch(() => null)) as { error?: string } | null;
                 toast.error(data?.error ?? "İşlem yapılamadı.");
             }
-            await load();
+            await load(true);
         } catch {
             toast.error("Bağlantı kesildi. Tekrar dene.");
-            await load();
+            await load(true);
         } finally {
             setBusy(false);
         }
@@ -283,12 +313,12 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     return (
         <div className="rounded-lg bg-surface p-4">
             <p className="flex items-center gap-2 text-base font-bold text-ink">
-                <span aria-hidden>🍻</span>
+                <span aria-hidden>🎁</span>
                 {GAME_TITLE}
-                {session && <span className="ml-auto text-xs font-bold text-muted">{players.length} kişi</span>}
+                {session && <span className="ml-auto text-xs font-bold text-muted">{players.length}/{GAME_MAX_PLAYERS} kişi</span>}
             </p>
 
-            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={async () => void (await load())} now={now} onDirty={onDirty} />
+            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={async () => void (await load(true))} now={now} onDirty={onDirty} />
             {round?.prize && round.winner && now > 0 && now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={offset} />
             )}
@@ -307,7 +337,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                         onClick={() => void act({ action: "open" })}
                         className={`${btn} mt-3 w-full bg-accent text-on-accent`}
                     >
-                        🍻 Oyunu aç
+                        🎁 Oyunu aç
                     </button>
                 </>
             )}

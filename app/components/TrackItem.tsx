@@ -22,6 +22,7 @@ export default memo(function TrackItem({
     votingOpen,
     playing,
     now,
+    showNew,
     eager = false,
 }: {
     track: Track;
@@ -33,6 +34,8 @@ export default memo(function TrackItem({
     votingOpen: boolean;
     playing: boolean;
     now: number;
+    /** "Yeni" rozeti gösterilsin mi */
+    showNew: boolean;
     /** İlk ekranda görünenler hemen, gerisi kaydırdıkça yüklenir */
     eager?: boolean;
 }) {
@@ -59,7 +62,7 @@ export default memo(function TrackItem({
                     <span className="rounded-full bg-raised px-2 py-px font-bold text-ink">
                         {tr("Çalındı")}
                     </span>
-                ) : added?.isNew ? (
+                ) : showNew && added?.isNew ? (
                     <span className="rounded bg-accent px-1 font-extrabold uppercase text-on-accent">
                         {tr("Yeni")}
                     </span>

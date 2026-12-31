@@ -6,8 +6,10 @@ import type { Track } from "@/lib/spotify";
 import { useSystem } from "@/lib/system-context";
 import { useSharedVotes } from "@/lib/votes-context";
 import { CLEAR_SEARCH_EVENT } from "@/lib/scroll";
+import { addedInfo } from "@/lib/added";
 import { fold } from "@/lib/fold";
 import { useT } from "@/lib/i18n";
+import { SHOW_BAND, VENUE } from "@/lib/brand";
 import TrackItem from "./TrackItem";
 
 export default function PlaylistPanel({
@@ -55,6 +57,11 @@ export default function PlaylistPanel({
     }, [indexed, query]);
 
     const searching = query.trim() !== "";
+    // Liste yeni kurulduysa neredeyse her şarkı "Yeni" olur: rozet bir şey anlatmaz, gösterilmez
+    const showNew = useMemo(
+        () => tracks.filter((t) => addedInfo(t.addedAt, fetchedAt)?.isNew).length <= tracks.length / 2,
+        [tracks, fetchedAt]
+    );
 
     function clear() {
         setQuery("");
@@ -119,6 +126,7 @@ export default function PlaylistPanel({
                                 votingOpen={system.votingOpen}
                                 playing={system.nowPlaying === t.id}
                                 now={now}
+                                showNew={showNew}
                                 eager={pos < 8}
                             />
                         ))}
@@ -132,7 +140,7 @@ export default function PlaylistPanel({
                 )}
 
                 <p className="py-6 text-center text-xs tracking-wider text-faint">
-                    MADE FOR MUSIC LOVERS · LƏYSAN
+                    MADE FOR MUSIC LOVERS · {SHOW_BAND ? "LƏYSAN" : VENUE.toUpperCase()}
                 </p>
             </div>
         </>

@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
-import { GAME_TITLE, STEP_REVEAL_MS, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
+import { SWIPE_GRACE_MS, ANSWER_GRACE_MS, RESULT_BUFFER_MS, GAME_MAX_PLAYERS, GAME_TITLE, STEP_REVEAL_MS, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
 import PrizeWheel from "./PrizeWheel";
@@ -15,7 +15,7 @@ import TenView from "./TenView";
 import WordsView from "./WordsView";
 import { PlayerName } from "./shared";
 
-// "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
+// "Kim Hediye Kazanmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
 // soru, kim daha yakın, tam 10 saniye, İsim Şehir) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
@@ -56,7 +56,7 @@ const IDLE_POLL_MS = 60_000;
 const FALLBACK_POLL_MS = 8_000;
 
 // Turun bir sonraki önemli anı (soru açılışından az önce, soru kapanışından az sonra, bitiş):
-// telefon o an kendisi sorar. Herkes aynı adresi istediği için CDN tek cevabı herkese verir.
+// telefon o an kendisi sorar. Aynı sunucudaki okumalar birleşir.
 function nextMoment(round: GameRound, serverNow: number): number | null {
     const starts = Date.parse(round.startsAt);
     const moments: number[] = [];
@@ -64,13 +64,16 @@ function nextMoment(round: GameRound, serverNow: number): number | null {
     if (match) {
         for (let i = 0; i < match.total; i++) {
             if (i > 0) moments.push(stepOpens(starts, i, match.answerMs) - Math.min(2_500, STEP_REVEAL_MS / 2));
-            // Cevap, kapanıştan yarım saniye sonra açıklanır (gecikme payı)
-            moments.push(stepCloses(starts, i, match.answerMs) + 800);
+            // Son cevaplar yazıldıktan sonra sonucu iste.
+            moments.push(stepCloses(starts, i, match.answerMs) + ANSWER_GRACE_MS + RESULT_BUFFER_MS + 250);
         }
     }
     // İsim Şehir: yazma bitince herkesin cevabı gelsin
     if (round.words) moments.push(Date.parse(round.words.closesAt) + 1_500);
-    moments.push(Date.parse(round.endsAt) + (round.kind === "race" ? 1700 : 700));
+    if (!match && !round.words) {
+        const grace = round.race ? SWIPE_GRACE_MS : round.ten ? ANSWER_GRACE_MS : 0;
+        moments.push(Date.parse(round.endsAt) + (grace ? grace + RESULT_BUFFER_MS : 0) + 250);
+    }
     return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
 }
 // Biten challenge'ın sonucu katılanların ekranında kendiliğinden bu kadar açık kalır
@@ -78,7 +81,7 @@ const AUTO_RESULT_MS = 30_000;
 
 export default function GameHub() {
     const [state, setState] = useState<GameState | null>(null);
-    const [me, setMe] = useState<MyPlayer | null>(() => readStored(ME_KEY, isPlayer));
+    const [joining, setJoining] = useState<MyPlayer | null>(null);
     // "Şimdi değil" denen oturum: pencere bir daha kendiliğinden açılmaz
     const [dismissed, setDismissed] = useState<string | null>(() => readStored(DISMISS_KEY, isString));
     // Daha önce oynamış olanın ismi zaten belli, ona tekrar sorulmaz
@@ -92,14 +95,13 @@ export default function GameHub() {
     const [closedRound, setClosedRound] = useState<string | null>(null);
     const t = useT();
 
-    const load = useCallback(async (v?: number) => {
+    const readGame = useCallback(async (v?: number) => {
         try {
             const res = await fetchTimed(v ? `/api/game?v=${v}` : "/api/game");
             const data = (await res.json().catch(() => null)) as GameState | null;
             if (!res.ok || !data) return false;
-            // CDN'den gelen cevap Age saniye eski: saati ona göre düzelt
-            const age = Number(res.headers.get("age")) || 0;
-            const offset = data.now + age * 1000 - Date.now();
+            if (data.session?.selfId) setJoining(null);
+            const offset = data.now - Date.now();
             setClock((c) => (c.precise ? c : { offset, precise: false }));
             setState((s) => newerState(s, data));
             return true;
@@ -108,6 +110,31 @@ export default function GameHub() {
             return false;
         }
     }, []);
+
+    // Yoklama, canlı sinyal ve görünürlük değişimi tek isteği paylaşır.
+    // Yeni bir sürüm geldiyse sadece en son sürümü arkadan oku.
+    const inFlight = useRef<Promise<boolean> | null>(null);
+    const pending = useRef(0);
+    const load = useCallback((v = 0): Promise<boolean> => {
+        pending.current = Math.max(pending.current, v);
+        if (inFlight.current) return inFlight.current;
+        async function drain() {
+            try {
+                let ok = false;
+                do {
+                    const version = pending.current;
+                    pending.current = 0;
+                    ok = await readGame(version);
+                    if (pending.current <= version) pending.current = 0;
+                } while (pending.current && !document.hidden);
+                return ok;
+            } finally {
+                inFlight.current = null;
+            }
+        }
+        inFlight.current = drain();
+        return inFlight.current;
+    }, [readGame]);
 
     const live = useLive("game", (v) => void load(v));
 
@@ -128,7 +155,10 @@ export default function GameHub() {
     const running = round?.status === "running";
     // Çark açıksa kazanan çıktıktan sonra çarkın çevrilmesi beklenir
     const awaitingPrize = state?.prizeOn !== false && !!round?.winner && !round.prize;
-    const amPlayer = !!me && me.session === session?.id;
+    const amPlayer = !!session?.selfId || (!!joining && joining.session === session?.id);
+    // Katıldı ama gelen cevap onu henüz tanımıyor (başka sunucunun 1 sn'lik kopyası): süren oyunu
+    // görmek için 30 sn beklemesin
+    const unseen = !!joining && joining.session === session?.id && !session.selfId;
     const fast = running && round?.kind === "race";
     usePoll(
         load,
@@ -141,7 +171,7 @@ export default function GameHub() {
                   ? ROUND_POLL_MS
                   : LIVE_POLL_MS
               : session
-                ? live
+                ? live && !unseen
                     ? SESSION_POLL_MS
                     : amPlayer
                       ? NOLIVE_PLAYER_MS
@@ -152,14 +182,18 @@ export default function GameHub() {
     );
 
     // Sorunun açılış / kapanış ve bitiş anında beklemeden sor (sürüm: o an, herkeste aynı)
+    const lastMoment = useRef("");
     const serverNow = state?.now ?? 0;
     useEffect(() => {
         if (!round || round.status !== "running") return;
         const at = nextMoment(round, serverNow);
-        if (at === null) return;
+        if (at === null || lastMoment.current === round.id + ":" + at) return;
         const timer = setTimeout(
             () => {
-                if (!document.hidden) void load(at);
+                if (!document.hidden) {
+                    lastMoment.current = round.id + ":" + at;
+                    void load(at);
+                }
             },
             Math.max(0, at - (Date.now() + clock.offset))
         );
@@ -196,10 +230,13 @@ export default function GameHub() {
         );
     }
 
-    const joined = me?.session === session.id ? me : null;
+    const self = session.players.find(p => p.id === session.selfId);
+    const joined = self ? { ...self, session: session.id } : joining?.session === session.id ? joining : null;
+    const count = session.count ?? session.players.length;
+    const full = !joined && count >= GAME_MAX_PLAYERS;
     // Sunucudaki isim (dashboard'dan ya da başka sekmeden değişmiş olabilir)
-    const myself = joined ? session.players.find((p) => p.id === joined.id) ?? joined : null;
-    const showSheet = sheet || (!joined && dismissed !== session.id);
+    const myself = joined;
+    const showSheet = !full && (sheet || (!joined && dismissed !== session.id));
 
     const recent =
         !!round?.finishedAt && state.now - Date.parse(round.finishedAt) < AUTO_RESULT_MS;
@@ -217,12 +254,13 @@ export default function GameHub() {
     }
 
     function joinedAs(player: MyPlayer, serverNow: number | null, sentAt: number) {
-        if (serverNow !== null) onClock(serverNow - (sentAt + Date.now()) / 2);
+        if (serverNow !== null && Date.now() - sentAt < 800) onClock(serverNow - (sentAt + Date.now()) / 2);
         writeStored(ME_KEY, player);
         rememberName(player.name);
-        setMe(player);
+        setJoining(player);
         setSheet(false);
-        void load(Date.now());
+        // Katılan oyuncu zaten elimizde. Aynı saniyede gelenler aynı okuma sürümünü kullanır.
+        void load(Math.floor((serverNow ?? Date.now()) / 1000) * 1000);
     }
 
     const closeRound = () => {
@@ -245,22 +283,22 @@ export default function GameHub() {
 
     return (
         <>
-            {round?.prize && round.winner && state.now < round.prize.start + DISPLAY_MS && (
+            {joined && round?.prize && round.winner && state.now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={clock.offset} />
             )}
             <section className="relative z-10 shrink-0 px-5 pt-2" aria-label={GAME_TITLE}>
                 <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-3">
                     <div className="flex items-center gap-2">
-                        <span aria-hidden className="text-base leading-none">🍻</span>
+                        <span aria-hidden className="text-base leading-none">🎁</span>
                         <h2 className="min-w-0 flex-1 truncate text-sm font-extrabold text-ink">{GAME_TITLE}</h2>
                         <span className="shrink-0 text-xs font-bold text-muted">
-                            {t("{n} kişi oyunda", { n: session.players.length })}
+                            {count}/{GAME_MAX_PLAYERS}
                         </span>
                     </div>
 
                     <div className="mt-1 text-xs text-muted" role="status">
                         {!joined ? (
-                            <p>{t("Oyun başlıyor! Hemen katıl 🎉")}</p>
+                            <p>{full ? t("Oyun doldu.") : t("Oyun başlıyor! Hemen katıl 🎉")}</p>
                         ) : round?.status === "running" ? (
                             <p>{t("{game} sürüyor!", { game: roundTitle(round.kind) })}</p>
                         ) : round?.winner ? (
@@ -279,7 +317,7 @@ export default function GameHub() {
                         )}
                     </div>
 
-                    <div className="mt-2 flex gap-2">
+                    {!full && <div className="mt-2 flex gap-2">
                         {!joined ? (
                             <button
                                 type="button"
@@ -297,7 +335,7 @@ export default function GameHub() {
                                 {t("İsmi değiştir")}
                             </button>
                         )}
-                        {round && !showRound && (
+                        {joined && round && !showRound && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -307,13 +345,11 @@ export default function GameHub() {
                                 className="h-9 flex-1 rounded-full bg-raised text-xs font-extrabold text-ink transition hover:bg-line active:scale-[0.98]"
                             >
                                 {round.status === "running"
-                                    ? joined
-                                        ? t("Oyuna dön")
-                                        : t("İzle")
+                                    ? t("Oyuna dön")
                                     : t("Sonuçlar")}
                             </button>
                         )}
-                    </div>
+                    </div>}
                 </div>
             </section>
 
@@ -323,14 +359,18 @@ export default function GameHub() {
                     intro={false}
                     current={myself?.name ?? null}
                     saved={name}
-                    players={session.players.length}
+                    players={count}
                     onClose={dismiss}
                     onSave={rememberName}
+                    onFull={() => {
+                        dismiss();
+                        void load(Date.now());
+                    }}
                     onDone={joinedAs}
                 />
             )}
 
-            {showRound && round && !showSheet && (
+            {joined && showRound && round && !showSheet && (
                 <>
                     {round.kind === "race" && (
                         <RaceView

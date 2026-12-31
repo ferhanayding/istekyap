@@ -17,25 +17,26 @@ export type Shared<T> = {
     stale: boolean;
 };
 
-type Snapshot<T> = { value: T; at: number };
+type Snapshot<T> = { value: T; at: number; generation: number };
 
 const MAX_PAUSE_MS = 8_000;
 
 export function sharedRead<T>(read: () => Promise<T>, opts: { ttl: number; staleMs: number }) {
     let last: Snapshot<T> | null = null;
-    let running: { at: number; done: Promise<Snapshot<T>> } | null = null;
+    let running: { at: number; generation: number; done: Promise<Snapshot<T>> } | null = null;
     let queued: Promise<Snapshot<T>> | null = null;
-    // clear() anı: daha önce başlayan okumalar değişikliği görmemiş olabilir
-    let clearedAt = 0;
+    // Aynı milisaniyede biten ve başlayan okumaları da ayır.
+    let generation = 0;
     let fails = 0;
     let pausedUntil = 0;
     let lastError: unknown = null;
 
     function start(): Promise<Snapshot<T>> {
         const at = Date.now();
+        const startedIn = generation;
         const done = (async () => {
             try {
-                const snap = { value: await read(), at };
+                const snap = { value: await Promise.resolve().then(read), at, generation: startedIn };
                 last = snap;
                 fails = 0;
                 return snap;
@@ -48,13 +49,13 @@ export function sharedRead<T>(read: () => Promise<T>, opts: { ttl: number; stale
                 running = null;
             }
         })();
-        running = { at, done };
+        running = { at, generation: startedIn, done };
         return done;
     }
 
     function next(need: number): Promise<Snapshot<T>> {
         if (!running) return start();
-        if (running.at >= need) return running.done;
+        if (running.generation === generation && running.at >= need) return running.done;
         queued ??= running.done
             .catch(() => {})
             .then(() => {
@@ -66,23 +67,27 @@ export function sharedRead<T>(read: () => Promise<T>, opts: { ttl: number; stale
         return queued;
     }
 
+    function result({ value, at }: Snapshot<T>, stale: boolean): Shared<T> {
+        return { value, at, stale };
+    }
+
     return {
         /** strict: son bilinen hâl yerine hata ver (dashboard işlemleri) */
         async get({ since = 0, strict = false }: { since?: number; strict?: boolean } = {}): Promise<Shared<T>> {
             const now = Date.now();
             // Gelecekteki bir sürüm (saati ileri telefon) "şimdi" sayılır
-            const need = Math.max(clearedAt, now - opts.ttl, Math.min(since, now));
-            if (last && last.at >= need) return { ...last, stale: false };
+            const need = Math.max(now - opts.ttl, Math.min(since, now));
+            if (last && last.generation === generation && last.at >= need) return result(last, false);
             try {
                 if (now < pausedUntil) throw lastError;
-                return { ...(await next(need)), stale: false };
+                return result(await next(need), false);
             } catch (e) {
-                if (!strict && last && Date.now() - last.at < opts.staleMs) return { ...last, stale: true };
+                if (!strict && last && Date.now() - last.at < opts.staleMs) return result(last, true);
                 throw e;
             }
         },
         clear() {
-            clearedAt = Date.now();
+            generation++;
         },
     };
 }

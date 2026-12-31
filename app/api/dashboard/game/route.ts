@@ -27,7 +27,7 @@ const usedRead = sharedRead(() => Promise.all([usedQuestions("quiz"), usedQuesti
     staleMs: 10 * 60_000,
 });
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster?: durum (cevaplar dahil), sorulmamış soru sayıları
+// Dashboard → Sistem → Kim Hediye Kazanmak İster?: durum (cevaplar dahil), sorulmamış soru sayıları
 export async function GET() {
     if (!(await requireUser())) {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
@@ -105,6 +105,7 @@ export async function POST(req: NextRequest) {
             default:
                 return NextResponse.json({ error: "Geçersiz işlem." }, { status: 400 });
         }
+        if (["open", "start", "cancel", "close"].includes(body.action)) usedRead.clear();
         return NextResponse.json({ ok: true }, { headers: NO_STORE });
     } catch (e) {
         if (e instanceof GameError) return NextResponse.json({ error: e.message }, { status: 409 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchTimed } from "@/lib/use-poll";
+
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Dices, X } from "lucide-react";
@@ -26,6 +28,7 @@ export default function JoinSheet({
     saved,
     players,
     onClose,
+    onFull,
     onSave,
     onDone,
 }: {
@@ -37,6 +40,7 @@ export default function JoinSheet({
     saved: string | null;
     players: number;
     onClose: () => void;
+    onFull?: () => void;
     onSave: (name: string) => void;
     onDone: (player: MyPlayer, serverNow: number | null, sentAt: number) => void;
 }) {
@@ -77,7 +81,7 @@ export default function JoinSheet({
         setSending(true);
         const sentAt = Date.now();
         try {
-            const res = await fetch("/api/game/join", {
+            const res = await fetchTimed("/api/game/join", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: clean }),
@@ -87,6 +91,7 @@ export default function JoinSheet({
                 now?: number;
                 error?: string;
             } | null;
+            if (data?.error === "Oyun doldu." && onFull) return onFull();
             if (!res.ok || !data?.player) throw new Error(data?.error ?? "");
             onDone(data.player, typeof data.now === "number" ? data.now : null, sentAt);
         } catch (err) {
@@ -116,7 +121,7 @@ export default function JoinSheet({
                     <X size={17} />
                 </button>
 
-                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🍻"}</p>
+                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🎁"}</p>
                 <h2 id="oyun-baslik" className="mt-1 pr-10 text-xl font-extrabold tracking-tight">
                     {intro ? t("Hoş geldin! Adın ne?") : GAME_TITLE}
                 </h2>

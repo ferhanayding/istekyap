@@ -2,6 +2,8 @@
 // Ödül listesi veritabanında (supabase/oduller.sql → app_state.prize_next_list / prize_stock_list):
 // gece kapalıyken dashboard'dan ödül eklenir, silinir, adedi girilir; gece başlayınca kilitlenir.
 
+import { SHOW_BAND, hasBandName } from "@/lib/brand";
+
 /** Bir ödül: ad, simge, adet. rare: sabit %5 şanslı nadir ödül (ücretsiz giriş gibi) */
 export type PrizeItem = { label: string; icon: string; count: number; rare: boolean };
 
@@ -15,29 +17,23 @@ export const RARE_SHARE = 0.05;
 const COLORS = ["#fbb561", "#6edba6", "#f99db1", "#84c4fc", "#d2b0ff", "#f5c542", "#ff8f70", "#7fd3c8"];
 export const prizeColor = (i: number) => COLORS[i % COLORS.length];
 
-// İlk sürümdeki sabit liste: sadece o sürümle çevrilmiş eski turları çizmek için
-const LEGACY: Omit<PrizeItem, "count">[] = [
-    { label: "Shot", icon: "🥃", rare: false },
-    { label: "Bira", icon: "🍺", rare: false },
-    { label: "Çikolata", icon: "🍫", rare: false },
-    { label: "Çakmak", icon: "🔥", rare: false },
-    { label: "Bir LƏYSAN sahnesine ücretsiz giriş", icon: "🎟️", rare: true },
-];
-
 export const SPIN_MS = 7000;
 export const DISPLAY_MS = SPIN_MS + 15000;
 
 /** Telefona giden çekiliş: dilimler çekilişten hemen önceki stokla çizilir */
 export type PrizeSpin = { index: number; start: number; weights: number[]; items: { label: string; icon: string }[] };
-/** Turda saklanan çekiliş (eski sürüm: items yerine sabit sırada stock) */
-export type PrizeRecord = { index: number; start: number; items?: PrizeItem[]; stock?: number[] };
+/** Turda saklanan çekiliş (ilk sürümün eski kayıtlarında items yok, onlar gösterilmez) */
+export type PrizeRecord = { index: number; start: number; items?: PrizeItem[] };
 
 export function prizeLabel(label: string) {
     return label === "Haftaya LƏYSAN sahnesine ücretsiz giriş" ? "Bir LƏYSAN sahnesine ücretsiz giriş" : label;
 }
 
+// Çarkta görünen ad: grubun adı gizliyken "Bir LƏYSAN sahnesine ücretsiz giriş" kısalır
+const shownLabel = (label: string) => (!SHOW_BAND && hasBandName(label) ? "Ücretsiz giriş" : prizeLabel(label));
+
 export function recordItems(r: PrizeRecord): PrizeItem[] {
-    return r.items?.map(p => ({ ...p, label: prizeLabel(p.label) })) ?? LEGACY.map((p, i) => ({ ...p, count: r.stock?.[i] ?? 0 }));
+    return (r.items ?? []).map((p) => ({ ...p, label: shownLabel(p.label) }));
 }
 
 /** Dashboard'dan gelen listeyi denetler ve temizler; sorun varsa Türkçe açıklama döner */

@@ -118,10 +118,14 @@ export async function spotifyFetch(url: string): Promise<Response> {
     }
 }
 
+// Repertuvar: sitedeki şarkılar bu Spotify listesinden gelir (linkin sonundaki ID, "yılbaşı" listesi).
+// Değiştirip yayınlayınca dashboard'da "Spotify'dan yenile"ye bas; "Geceyi başlat" da yeniler.
+const PLAYLIST_ID = "10UkMmHor51BWHBM23zwvM";
+
 export async function getPlaylistTracks(): Promise<Track[]> {
     const tracks: Track[] = [];
     let url: string | null =
-        `https://api.spotify.com/v1/playlists/${process.env.SPOTIFY_PLAYLIST_ID}/items?limit=50`;
+        `https://api.spotify.com/v1/playlists/${PLAYLIST_ID}/items?limit=50`;
 
     while (url) {
         const res: Response = await spotifyFetch(url);

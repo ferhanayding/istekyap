@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import { preconnect } from "react-dom";
+import { AT_VENUE, SHOW_BAND, VENUE } from "@/lib/brand";
 import "./globals.css";
 
 // Sitenin tek yazı tipi: bir kez tanımlanır, bütün sayfalar kullanır
@@ -9,16 +10,16 @@ const font = Bricolage_Grotesque({
   display: "swap",
 });
 
-const DESCRIPTION =
-  "LƏYSAN konserinde şarkı iste, sözlerini oku, çalınan şarkıları değerlendir.";
+const TITLE = `İstekYap · ${SHOW_BAND ? "LƏYSAN" : VENUE}`;
+const DESCRIPTION = `${SHOW_BAND ? "LƏYSAN konserinde" : AT_VENUE} şarkı iste, sözlerini oku, çalınan şarkıları değerlendir.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.istekyap.live"),
-  title: "İstekYap · LƏYSAN",
+  title: TITLE,
   description: DESCRIPTION,
   // WhatsApp / Instagram'da link paylaşılınca görünen önizleme
   openGraph: {
-    title: "İstekYap · LƏYSAN",
+    title: TITLE,
     description: DESCRIPTION,
     url: "/",
     siteName: "İstekYap",

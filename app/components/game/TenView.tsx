@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchTimed } from "@/lib/use-poll";
+
 import { useState, type PointerEvent } from "react";
 import { useT } from "@/lib/i18n";
 import {
@@ -32,14 +34,14 @@ const elapsedSince = (startLocal: number) => Date.now() - startLocal;
 // Basılan anı gönderir; sunucu saatine göre telefonun saat farkını da döner
 async function postStop(round: string, ms: number): Promise<{ offset: number | null }> {
     const t0 = Date.now();
-    const res = await fetch("/api/game/stop", {
+    const res = await fetchTimed("/api/game/stop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ round, ms }),
     });
     const data = (await res.json().catch(() => null)) as { now?: number; error?: string } | null;
     if (!res.ok) throw new Error(data?.error ?? "");
-    return { offset: typeof data?.now === "number" ? data.now - (t0 + Date.now()) / 2 : null };
+    return { offset: typeof data?.now === "number" && Date.now() - t0 < 800 ? data.now - (t0 + Date.now()) / 2 : null };
 }
 
 // Tam 10 saniye: sayaç herkeste aynı anda başlar, 3 sn sonra gizlenir. Tam 10,00'da "DUR"a
@@ -94,7 +96,7 @@ export default function TenView({
             }
         } catch (err) {
             setPressed(null);
-            toast.error((err as Error).message || t("Cevap gönderilemedi, tekrar dene."));
+            toast.error(t.server((err as Error).message) || t("Cevap gönderilemedi, tekrar dene."));
         } finally {
             setSending(false);
         }

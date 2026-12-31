@@ -40,6 +40,8 @@ function from(name) {
                         joined_at:new Date().toISOString(),status:'running',score:0,step:0,finished_at:null,...o}));
                     if(name==='game_entries' && rows.some(o=>table.some(r=>r.round_id===o.round_id&&r.device_id===o.device_id&&r.step===o.step)))
                         return {error:{code:'23505'}};
+                    if(name==='game_players' && table.filter(p=>p.session_id===rows[0].session_id).length>=MAX)
+                        return {error:{code:'P0040'}};
                     table.push(...rows);
                 }
                 if(patch) rows.forEach(r=>Object.assign(r,patch));
@@ -60,7 +62,7 @@ const modules=new Map(Object.entries({
 }));
 function load(id){
     if(modules.has(id))return modules.get(id);
-    assert(/^@\/(lib\/(game[\w-]*|prizes|shared-read|fold|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
+    assert(/^@\/(lib\/(game[\w-]*|prizes|brand|shared-read|fold|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
     const src=readFileSync(id.slice(2)+'.ts','utf8');
     const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const out={};
@@ -68,6 +70,7 @@ function load(id){
     modules.set(id,out);
     return out;
 }
+const {GAME_MAX_PLAYERS:MAX}=load('@/lib/game-types'),EXTRA=10;
 const game=load('@/lib/game');
 const routes=new Map(['','join','tap','answer','guess','stop','words'].map(k=>[k,load('@/app/api/game/'+(k?k+'/':'')+'route')]));
 const server=createServer((req,res)=>ctx.run(req.headers.cookie,async()=>{
@@ -77,13 +80,13 @@ const server=createServer((req,res)=>ctx.run(req.headers.cookie,async()=>{
         const response=await routes.get(req.url.slice(1))[req.method]({
             headers:new Headers(req.headers),nextUrl:new URL(req.url,'http://localhost'),json:async()=>JSON.parse(text)
         });
-        res.writeHead(response.status).end(await response.text());
+        res.writeHead(response.status,{'Cache-Control':response.headers.get('Cache-Control')??''}).end(await response.text());
     }catch(e){res.writeHead(500).end(String(e))}
 }));
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port+'/';
-const ids=Array.from({length:50},()=>crypto.randomUUID());
+let ids=Array.from({length:MAX+EXTRA},()=>crypto.randomUUID());
 const times={},errors=[];
 async function burst(path='',body){
     return Promise.all(ids.map(async(cookie,i)=>{
@@ -92,6 +95,7 @@ async function burst(path='',body){
             const r=await fetch(base+path,{headers:{cookie},method:body?'POST':'GET',
                 body:body?JSON.stringify(body(i)):undefined,signal:AbortSignal.timeout(5000)});
             const v=await r.json();
+            if(path==='join' && r.status===409 && v.error==='Oyun doldu.') return {full:true};
             if(!r.ok||v.ok===false)throw Error(r.status+' '+JSON.stringify(v));
             return v;
         }catch(e){errors.push([path,i,String(e.cause??e)]);return null}
@@ -101,13 +105,30 @@ async function burst(path='',body){
 const until=t=>wait(Math.max(0,t-Date.now()));
 try{
     await game.openSession();
-    await burst('join',i=>({name:'Test '+(i+1)}));
-    assert.equal(tables.game_players.length,50);
-    console.log('join OK');
+    const admissions=await burst('join',i=>({name:'Test '+(i+1)}));
+    const excluded=ids.filter((_,i)=>admissions[i]?.full);
+    ids=ids.filter((_,i)=>admissions[i]?.player);
+    assert.equal(ids.length,MAX);
+    assert.equal(excluded.length,EXTRA);
+    assert.equal(tables.game_players.length,MAX);
+    const back=await burst('join',i=>({name:'Again '+i}));
+    assert(back.every((v,i)=>v?.player?.id===tables.game_players.find(p=>p.device_id===ids[i]).player_id));
+    console.log(MAX,'admitted,',EXTRA,'full,',MAX,'rejoined OK');
     const picked=process.argv.slice(2);
-    for(const kind of picked.length?picked:['race','quiz','closest','ten','wheel','words']){
-        await game.startRound(kind);
+    for(const variant of picked.length?picked:['race','quiz','majority','insta','closest','ten','wheel','words']){
+        const kind=['majority','insta'].includes(variant)?'quiz':variant;
+        await game.startRound(kind,1,variant==='insta'?'karisik':undefined,variant==='majority');
         const row=tables.game_rounds.at(-1),round=row.id,start=Date.parse(row.starts_at);
+        for(const cookie of excluded){
+            const reply=await fetch(base,{headers:{cookie}});
+            assert.match(reply.headers.get('Cache-Control'),/private.*no-store/);
+            const lobby=await reply.json();
+            assert.equal(lobby.round,null);
+            assert.equal(lobby.session.count,MAX);
+            assert.equal(lobby.session.players.length,0);
+            assert.equal(lobby.session.selfId,undefined);
+        }
+        const originalEnd = row.ends_at;
         const entries=()=>tables.game_entries.filter(e=>e.round_id===round);
         const fast=kind==='race';
         const poll=(async()=>{
@@ -128,26 +149,42 @@ try{
         }else if(kind!=='wheel'){
             await until(start+(kind==='ten'?10000:1500));
             const step=row.data.steps?.[0];
-            if(kind==='quiz')await burst('answer',i=>({round,choice:(step.answer+(i<10?0:1))%4}));
+            if(kind==='quiz'){
+                if(variant==='insta')await assert.rejects(game.answerQuiz(ids[0],round,0,2),/Geçersiz/);
+                await assert.rejects(game.answerQuiz(excluded[0],round,0,0),/katıl/);
+                await burst('answer',i=>({round,choice:variant==='majority'?(i<30?0:1):(step.answer+(i<10?0:1))%step.options.length}));
+                const check=await game.getGameState({since:Date.now(),deviceId:ids[0]});
+                assert.equal(check.round.quiz.steps[0].answer,undefined);
+                assert.equal(check.round.quiz.steps[0].winners,undefined);
+                assert.equal(check.round.status,'running');
+            }
             if(kind==='closest')await burst('guess',i=>({round,guess:step.value+i}));
             if(kind==='words'){
                 await burst('words',i=>({round,words:{isim:row.data.letter+'a'+i,sehir:row.data.letter+'b'}}));
-                await wait(6000);
+                await until(Date.parse(row.ends_at)+4200);
                 await game.announceWords();
             }
             if(kind==='ten')await burst('stop',i=>({round,ms:10000-i}));
         }
+        if (!fast) assert.equal(row.ends_at, originalEnd, "Answers must not shorten the round");
         await poll;
-        await until(Date.parse(row.ends_at)+1800);
+        await until(Date.parse(row.ends_at)+2900);
         const finals=await burst();
         const winner=finals[0]?.round?.winner?.id;
         assert((winner||kind==='words')&&finals.every(s=>s?.round?.status==='finished'&&s.round.winner?.id===winner));
-        assert.equal(entries().length,kind==='wheel'?0:50);
+        assert.equal(entries().length,kind==='wheel'?0:ids.length);
         if(fast)for(const e of entries())assert.equal(e.score,expected[ids.indexOf(e.device_id)]);
         if(['ten','closest','race'].includes(kind))assert.equal(winner,tables.game_players.find(p=>p.device_id===ids[0]).player_id);
-        if(kind==='quiz')assert(ids.slice(0,10).includes(entries().find(e=>e.player_id===winner).device_id));
-        console.log(kind,'OK',entries().length,'entries, unanimous winner',new Date().toISOString());
+        if(kind==='quiz')assert(ids.slice(0,variant==='majority'?30:10).includes(entries().find(e=>e.player_id===winner).device_id));
+        console.log(variant,'OK',entries().length,'entries, unanimous winner',new Date().toISOString());
     }
+    await game.closeSession();
+    assert.equal((await game.getGameState({deviceId:ids[0]})).session,null);
+    await game.openSession();
+    const fresh=await game.getGameState({deviceId:ids[0]});
+    assert.equal(fresh.session.count,0);
+    assert.equal(fresh.session.selfId,undefined);
+    assert((await game.joinGame(excluded[0],'New Player')).id);
     assert.equal(errors.length,0);
 }finally{
     server.close();

@@ -1,4 +1,4 @@
-// "Kim Sarhoş Olmak İster?" soruları. a: doğru cevap, wrong: üç yanlış şık.
+// "Kim Hediye Kazanmak İster?" soruları. a: doğru cevap, wrong: üç yanlış şık.
 // Şıklar her soruldukta karıştırılır (lib/game.ts). Yeni soru eklemek için listeye bir satır ekle.
 // Müzik dışı, komik ve şaşırtıcı genel kültür; cevaplar kaynaklardan kontrol edildi.
 // Not: dashboard soruyu sıra numarasıyla seçer, araya ekleme yapmak yerine sona eklemek iyi olur.
@@ -8,8 +8,8 @@ export type Question = { q: string; a: string; wrong: [string, string, string]; 
 
 export const QUESTIONS: Question[] = [
     // Kolay ve komik: herkes bilir, şıklar güldürür
-    { q: "Trabzon'un en iyi grubu hangisidir?", a: "LƏYSAN", wrong: ["Duman", "Mor ve Ötesi", "Athena"], always: true },
-    { q: "Biranın alkol derecesi genelde kaçtır?", a: "%5", wrong: ["%1", "%10", "%15"] },
+    { q: "Hediye paketinin üstüne ne bağlanır?", a: "Kurdele", wrong: ["Kravat", "Emniyet kemeri", "Ayakkabı bağcığı"] },
+    { q: "Noel Baba eve nereden girer?", a: "Bacadan", wrong: ["Kedi kapısından", "Balkondan", "Kapıdan, zili çalıp"] },
     { q: "Bilgisayarın neyi yoktur?", a: "Kedisi", wrong: ["Faresi", "Ekranı", "Klavyesi"] },
     { q: "Hangi fare peynir yemez?", a: "Bilgisayar faresi", wrong: ["Tarla faresi", "Ev faresi", "Jerry"] },
     { q: "Hangisinin dişi vardır ama ısırmaz?", a: "Tarağın", wrong: ["Köpeğin", "Timsahın", "Köpekbalığının"] },
@@ -43,7 +43,7 @@ export const QUESTIONS: Question[] = [
     { q: "Yaya geçidi hangi hayvanın adıyla anılır?", a: "Zebra", wrong: ["Kaplan", "Arı", "Dalmaçyalı"] },
     { q: "İnek ne içer?", a: "Su", wrong: ["Süt", "Ayran", "Kola"] },
     { q: "Kardan adam en çok neyden korkar?", a: "Güneşten", wrong: ["Kardan kadından", "Havuçtan", "Kar topundan"] },
-    { q: "Vampire hangi meze ikram edilmez?", a: "Sarımsaklı cacık", wrong: ["Kavun", "Beyaz peynir", "Meyve tabağı"] },
+    { q: "Vampire hangi yemek ikram edilmez?", a: "Sarımsaklı cacık", wrong: ["Domates çorbası", "Makarna", "Meyve tabağı"] },
     { q: "Ateş böceği ne yapar?", a: "Işık saçar", wrong: ["Mangal yakar", "Soba kurar", "Sigara ister"] },
     { q: "Sünger Bob nerede yaşar?", a: "Ananasın içinde", wrong: ["Karpuzun içinde", "Bulaşık teknesinde", "Duşakabinde"] },
     { q: "Tom yıllardır kimi kovalıyor?", a: "Jerry'yi", wrong: ["Eski sevgilisini", "Kiracısını", "Otobüsü"] },
@@ -86,7 +86,7 @@ export const QUESTIONS: Question[] = [
     { q: "Ali Baba'nın çiftliğinde “mee” diyen kim?", a: "Kuzu", wrong: ["Horoz", "Ali Baba", "Traktör"] },
     { q: "Ağustos böceği yaz boyunca ne yaptı?", a: "Şarkı söyledi", wrong: ["Erzak topladı", "Kredi çekti", "Spora yazıldı"] },
     { q: "Tavşanla kaplumbağa yarışını kim kazandı?", a: "Kaplumbağa", wrong: ["Tavşan", "Hakem", "Fotofinişe kaldı"] },
-    { q: "Alaaddin lambayı ovunca ne çıktı?", a: "Cin", wrong: ["Ampul", "Elektrik faturası", "Cin tonik"] },
+    { q: "Alaaddin lambayı ovunca ne çıktı?", a: "Cin", wrong: ["Ampul", "Elektrik faturası", "Cin Ali"] },
     { q: "Kahve falı bakmak için fincana ne yapılır?", a: "Ters çevrilir", wrong: ["Kulağa tutulur", "Yıkanır", "Mikrodalgaya atılır"] },
 
     // Hayvanlar alemi
@@ -155,12 +155,8 @@ export const QUESTIONS: Question[] = [
         wrong: ["Evet, hepsi takardı", "Sadece krallar takardı", "Sadece düğünlerde takarlardı"],
     },
     { q: "Astronot Alan Shepard Ay'da ne yaptı?", a: "Golf topuna vurdu", wrong: ["Futbol topu sektirdi", "Pizza yedi", "Kartopu attı"] },
-    {
-        q: "Finlandiya'daki Dünya Eş Taşıma Şampiyonası'nı kazanan ne alır?",
-        a: "Eşinin ağırlığı kadar bira",
-        wrong: ["Eşinin ağırlığı kadar altın", "Bir yıllık tatil", "Ömür boyu sırt masajı"],
-    },
-    { q: "İngiltere'de her yıl dik bir tepeden aşağı ne kovalanır?", a: "Peynir", wrong: ["Karpuz", "Fıçı", "Lastik"] },
+    { q: "İskoçya'nın ulusal hayvanı hangisidir?", a: "Tek boynuzlu at", wrong: ["Koyun", "Loch Ness canavarı", "Etek giyen geyik"] },
+    { q: "İngiltere'de her yıl dik bir tepeden aşağı ne kovalanır?", a: "Peynir", wrong: ["Karpuz", "Kütük", "Lastik"] },
     { q: "Mona Lisa tablosunda ne görünmez?", a: "Kaşları", wrong: ["Burnu", "Elleri", "Saçları"] },
 
     // Bizden
@@ -232,7 +228,7 @@ export const QUESTIONS: Question[] = [
     {
         q: "Azerbaycanlı teyze “qadan alım” derse ne demek ister?",
         a: "Derdini alayım",
-        wrong: ["Kadın alayım", "Kadeh alayım", "Hadi kalkalım"],
+        wrong: ["Kadın alayım", "Kaban alayım", "Hadi kalkalım"],
     },
     { q: "Azerbaycanca “zarafat” ne demek?", a: "Şaka", wrong: ["Zarafet", "Nezaket", "Zarf"] },
     { q: "Azerbaycanlı arkadaşın oyunda “uduzdum” dedi. Ne olmuş?", a: "Kaybetmiş", wrong: ["Kazanmış", "Bir şey yutmuş", "Uyumuş"] },

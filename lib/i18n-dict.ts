@@ -5,6 +5,7 @@
 type Entry = { en: string | readonly [string, string]; az: string };
 
 export const DICT = {
+    "Sunucu yanıt vermedi.": { en: "The server did not respond.", az: "Server cavab vermədi." },
     // Üst kısım
     Yorum: { en: "Comment", az: "Şərh" },
     "Yorum yap": { en: "Add comment", az: "Şərh yaz" },
@@ -283,7 +284,7 @@ export const DICT = {
     ", senin oyun": { en: ", your vote", az: ", sənin səsin" },
     Oyun: { en: "Your vote", az: "Səsin" },
 
-    // Oyunlar: "Kim Sarhoş Olmak İster?" (oyun adı ve sorular çevrilmez)
+    // Oyunlar: "Kim Hediye Kazanmak İster?" (oyun adı ve sorular çevrilmez)
     "{n} kişi oyunda": { en: ["{n} player", "{n} players"], az: "{n} nəfər oyunda" },
     "Oyun başlıyor! Hemen katıl 🎉": {
         en: "The game is starting! Join in 🎉",
@@ -371,10 +372,9 @@ export const DICT = {
     "Şans çarkı": { en: "Wheel of fortune", az: "Bəxt çarxı" },
     "Çark hazırlanıyor…": { en: "Getting the wheel ready…", az: "Çarx hazırlanır…" },
     "Ödül çarkı": { en: "Prize wheel", az: "Hədiyyə çarxı" },
-    Shot: { en: "Shot", az: "Şot" },
-    Bira: { en: "Beer", az: "Pivə" },
     Çikolata: { en: "Chocolate", az: "Şokolad" },
     Çakmak: { en: "Lighter", az: "Alışqan" },
+    "Ücretsiz giriş": { en: "Free entry", az: "Pulsuz giriş" },
     "Bir LƏYSAN sahnesine ücretsiz giriş": {
         en: "Free entry to one LƏYSAN show", az: "Bir LƏYSAN konsertinə pulsuz giriş",
     },

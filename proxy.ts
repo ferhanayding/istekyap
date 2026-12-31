@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
@@ -26,12 +27,17 @@ export async function proxy(request: NextRequest) {
     );
 
     // Oturumu yeniler. Bu satırla yukarıdaki createServerClient arasına kod ekleme.
-    const { data } = await supabase.auth.getClaims();
+    const { data, error } = await supabase.auth.getClaims();
     const loggedIn = !!data?.claims;
     const { pathname } = request.nextUrl;
 
     // Giriş yoksa API'ler 401 döner, sayfalar giriş ekranına gider
     if (!loggedIn && pathname.startsWith("/api/")) {
+        // Supabase'e o an ulaşılamadıysa giriş bilinmiyor: 401 dashboard'u giriş sayfasına atardı.
+        // Ekran yerinde kalsın, birkaç saniye sonra kendisi yine dener.
+        if (isAuthRetryableFetchError(error)) {
+            return NextResponse.json({ error: "Sunucuya ulaşılamadı, tekrar dene." }, { status: 503 });
+        }
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });
     }
     if (!loggedIn && pathname.startsWith("/dashboard")) {

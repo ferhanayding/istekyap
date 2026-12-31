@@ -3,7 +3,7 @@
 import { useSwipeScore } from "./useSwipeScore";
 import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
+import { SWIPE_GRACE_MS, rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
 import Ranking from "./Ranking";
 import { ME_COLOR, RoundShell, useServerNow, useSwipe } from "./shared";
 
@@ -21,7 +21,6 @@ export default function RaceView({
 }: {
     round: GameRound;
     players: GamePlayer[];
-    /** Katılmadıysa null: sadece izler */
     me: MyPlayer | null;
     offset: number;
     onClock: (offset: number) => void;
@@ -39,7 +38,7 @@ export default function RaceView({
     const entry = round.race?.progress.find(p => p.id === me?.id);
     const server = entry?.taps ?? 0;
     const cap = tapCap(Math.max(0, Math.min(now, endsAt) - startsAt), goal);
-    const { score: credited, increment } = useSwipeScore(round.id, !!entry && running, server, cap,
+    const { score: credited, increment } = useSwipeScore(round.id, !!entry && running && now <= endsAt + SWIPE_GRACE_MS, server, cap,
         now >= endsAt, onClock, goal);
     const iFinished = !!entry && credited >= goal;
     const canTap = !!entry && racing && !iFinished;

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchTimed } from "@/lib/use-poll";
+
 import { useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
@@ -45,14 +47,14 @@ async function postAnswer(
     value: number
 ): Promise<{ offset: number | null }> {
     const t0 = Date.now();
-    const res = await fetch(kind === "quiz" ? "/api/game/answer" : "/api/game/guess", {
+    const res = await fetchTimed(kind === "quiz" ? "/api/game/answer" : "/api/game/guess", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(kind === "quiz" ? { round, step, choice: value } : { round, step, guess: value }),
     });
     const data = (await res.json().catch(() => null)) as { now?: number; error?: string } | null;
     if (!res.ok) throw new Error(data?.error ?? "");
-    return { offset: typeof data?.now === "number" ? data.now - (t0 + Date.now()) / 2 : null };
+    return { offset: typeof data?.now === "number" && Date.now() - t0 < 800 ? data.now - (t0 + Date.now()) / 2 : null };
 }
 
 // Soru ve kim daha yakın maçı: 1, 3, 5 ya da 10 soru herkese aynı anda gelir. Soru: doğru cevap
@@ -122,7 +124,7 @@ export default function MatchView({
                 delete next[at];
                 return next;
             });
-            toast.error((e as Error).message || t("Cevap gönderilemedi, tekrar dene."));
+            toast.error(t.server((e as Error).message) || t("Cevap gönderilemedi, tekrar dene."));
         } finally {
             setSending(false);
         }

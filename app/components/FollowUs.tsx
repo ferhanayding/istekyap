@@ -2,12 +2,13 @@
 
 import { useSystem } from "@/lib/system-context";
 import { useT } from "@/lib/i18n";
+import { SHOW_BAND } from "@/lib/brand";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, InstagramIcon } from "./Instagram";
 
 export default function FollowUs() {
     const { loaded, nightOpen } = useSystem();
     const t = useT();
-    if (!loaded || nightOpen) return null;
+    if (!SHOW_BAND || !loaded || nightOpen) return null;
 
     return (
         <a

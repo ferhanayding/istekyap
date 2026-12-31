@@ -1,10 +1,10 @@
 import type { PrizeSpin } from "./prizes";
-// "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
+// "Kim Hediye Kazanmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
-export const GAME_TITLE = "Kim Sarhoş Olmak İster?";
+export const GAME_TITLE = "Kim Hediye Kazanmak İster?";
 
-/** Bir oturuma en fazla bu kadar kişi katılabilir */
-export const GAME_MAX_PLAYERS = 150;
+/** Bir oturuma en fazla bu kadar kişi katılabilir. Değişirse supabase/oyun-kontenjan.sql de değişmeli */
+export const GAME_MAX_PLAYERS = 60;
 export const NAME_MIN = 2;
 export const NAME_MAX = 20;
 /** Biten challenge'ın sonucu bu kadar görünür */
@@ -19,6 +19,10 @@ export const RACE_MAX_MS = 25_000;
 export const RACE_AFTER_FIRST_MS = 3_000;
 /** Saniyede en fazla sayılan kaydırma: otomatik araçla hile olmasın */
 export const RACE_MAX_TPS = 8;
+/** Gönderim için tanınan ağ payı. Sonuç için ayrıca yazmaların bitmesini bekle. */
+export const ANSWER_GRACE_MS = 500;
+export const SWIPE_GRACE_MS = 1500;
+export const RESULT_BUFFER_MS = 1000;
 /** Soru maçı: soru başına cevap süresi */
 export const QUIZ_ANSWER_MS = 8_000;
 /** Kim daha yakın maçı: soru başına sayı yazma süresi */
@@ -29,7 +33,7 @@ export const STEP_REVEAL_MS = 5_000;
 export const MATCH_SIZES = [1, 3, 5, 10] as const;
 /** Kim daha yakında her soruda en yakın üç tahminin puanı */
 export const GUESS_POINTS = [3, 2, 1] as const;
-/** Tam 10 saniye: hedef, sayacın görünür kaldığı süre, basmak için en geç an (herkes basarsa erken biter) */
+/** Tam 10 saniye: hedef, sayacın görünür kaldığı süre, basmak için en geç an */
 export const TEN_TARGET_MS = 10_000;
 export const TEN_VISIBLE_MS = 3_000;
 export const TEN_MAX_MS = 20_000;
@@ -169,7 +173,7 @@ export type GameState = {
     now: number;
     /** Ödül çarkı açık mı (kapalıyken telefonlar kazanandan sonra çark beklemez) */
     prizeOn?: boolean;
-    session: { id: string; players: GamePlayer[] } | null;
+    session: { id: string; players: GamePlayer[]; count?: number; selfId?: string } | null;
     round: GameRound | null;
 };
 
@@ -188,7 +192,7 @@ export type MyPlayer = { session: string; id: string; name: string; color: strin
 
 // Rastgele komik isimler: yazmayana biri verilir, sonuna iki haneli sayı eklenir
 export const FUNNY_NAMES = [
-    "HızlıKaplumbağa", "UykucuKartal", "DansçıPenguen", "SarhoşBaykuş", "ÇakırkeyfAyı",
+    "HızlıKaplumbağa", "UykucuKartal", "DansçıPenguen", "UykusuzBaykuş", "BalcıAyı",
     "GevezeBalık", "TembelÇita", "ŞaşkınZürafa", "KorkakAslan", "AceleciSalyangoz",
     "FiyakalıHoroz", "MeraklıKedi", "ÇapkınPapağan", "AlınganKirpi", "HavalıKoyun",
     "ŞımarıkTavşan", "HuysuzKeçi", "NeşeliMaymun", "MahcupFil", "ÇılgınHamster",
@@ -204,7 +208,7 @@ export const FUNNY_NAMES = [
     "KokoreççiKoç", "MantıcıManda", "KumpirciKuzu", "PilavcıPelikan", "BörekçiBukalemun",
     "LokumcuLeopar", "TurşucuTurna", "GeceKuşu", "HorlayanHipopotam", "ZıplayanZebra",
     "GülenGergedan", "AğlakAyıcık", "KaprisliKanarya", "MızmızMandalina", "SevimliSucuk",
-    "ÇıtırPatates", "KıtırKurabiye", "TüylüTerlik", "KafasıGüzelKuzgun", "BeyinsizBezelye",
+    "ÇıtırPatates", "KıtırKurabiye", "TüylüTerlik", "KahkahacıKuzgun", "BeyinsizBezelye",
     "AkıllıAvokado", "DertliDomates", "HüzünlüHavuç", "KeyifliKabak", "UmursamazUskumru",
     "HevesliHamsi", "CoşkuluCaretta", "ÖfkeliÖrümcek", "TakıntılıTukan", "ŞakacıŞebek",
     "PofuduPanter", "FırlamaFare", "DalgacıDenizatı", "EfsaneEşekarısı", "ŞampiyonSardalya",

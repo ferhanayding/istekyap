@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchTimed } from "@/lib/use-poll";
+
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
@@ -92,17 +94,17 @@ export default function WordsView({
                 if (auto) await new Promise((r) => setTimeout(r, Math.random() * 700));
                 const t0 = Date.now();
                 try {
-                    const res = await fetch("/api/game/words", {
+                    const res = await fetchTimed("/api/game/words", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ round: round.id, words: draft.words }),
                     });
                     const data = (await res.json().catch(() => null)) as { now?: number; error?: string } | null;
                     if (!res.ok) throw new Error(data?.error ?? "");
-                    if (typeof data?.now === "number") onClock(data.now - (t0 + Date.now()) / 2);
+                    if (typeof data?.now === "number" && Date.now() - t0 < 800) onClock(data.now - (t0 + Date.now()) / 2);
                     break;
                 } catch (err) {
-                    if (!auto || attempt >= 1) throw err;
+                    if (!auto || attempt >= 1 || Date.now() + offset > closesAt + 3000) throw err;
                 }
             }
             const next = { ...draft, sent: true };

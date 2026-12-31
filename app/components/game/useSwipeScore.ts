@@ -9,7 +9,7 @@ export function useSwipeScore(round: string, active: boolean, server: number, ca
     const [local, setLocal] = useState(0);
     const ack = useRef(0);
     // Yoldaki gönderimler ve hatadan sonra beklenecek an: yavaşlayan sunucuya paket yığılmaz
-    const flying = useRef(0);
+    const flying = useRef(new Set<number>());
     const fails = useRef(0);
     const pausedUntil = useRef(0);
     const score = active ? Math.max(server, Math.min(cap, local)) : server;
@@ -20,8 +20,8 @@ export function useSwipeScore(round: string, active: boolean, server: number, ca
         if (!active || score <= Math.max(server, ack.current)) return;
         const start = Date.now();
         // Bitişte son toplam yoldaki paketi beklemez
-        if (flying.current >= (flush ? 2 : 1) || start < pausedUntil.current) return;
-        flying.current++;
+        if (flying.current.has(score) || flying.current.size >= (flush ? 2 : 1) || start < pausedUntil.current) return;
+        flying.current.add(score);
         let sent = false;
         try {
             const res = await fetchTimed("/api/game/tap", {
@@ -32,8 +32,8 @@ export function useSwipeScore(round: string, active: boolean, server: number, ca
             }, 5_000);
             if (!res.ok) return;
             const data = await res.json();
-            sent = true;
             if (!data.ok || typeof data.taps !== "number") return;
+            sent = true;
             // Geciken eski yanıtlar sayacı geri alamaz. Eksik kısım yeniden gönderilir.
             ack.current = Math.max(ack.current, data.taps);
             const end = Date.now();
@@ -41,7 +41,7 @@ export function useSwipeScore(round: string, active: boolean, server: number, ca
         } catch {
             // Sonraki gönderimde tüm toplam tekrar gider.
         } finally {
-            flying.current--;
+            flying.current.delete(score);
             fails.current = sent ? 0 : Math.min(fails.current + 1, 4);
             if (!sent) pausedUntil.current = Date.now() + 250 * 2 ** fails.current;
         }

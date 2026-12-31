@@ -1,4 +1,5 @@
 import "server-only";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 // Giriş yapmış grup üyesinin oturum bilgisi, giriş yoksa null.
@@ -7,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 export async function requireUser() {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.getClaims();
+    // Supabase'e o an ulaşılamadı: "giriş yok" demek değildir (401 dashboard'u giriş sayfasına atardı)
+    if (isAuthRetryableFetchError(error)) throw error;
     if (error || !data?.claims) return null;
     return data.claims;
 }

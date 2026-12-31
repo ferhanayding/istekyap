@@ -3,6 +3,7 @@ import { getStats } from "@/lib/stats";
 import type { SongStat } from "@/lib/stats-types";
 import { FONT, Logo, OG, loadFonts } from "@/lib/og";
 import { INSTAGRAM_HANDLE } from "@/app/components/Instagram";
+import { VENUE } from "@/lib/brand";
 
 // Gecenin özeti, Instagram hikâyesi boyutunda (app/api/dashboard/story). Sayılar İstatistik
 // sekmesindeki "Bu gece" / "Son gece" ile aynı.
@@ -93,7 +94,7 @@ export async function prepareStory() {
 
     const view: StoryView = {
         label: stats.nightOpen ? "BU GECE" : "GECENİN ÖZETİ",
-        date: dayFmt.format(at),
+        date: `${VENUE} · ${dayFmt.format(at)}`,
         played: num.format(night.plays),
         tiles: [
             { value: night.totalRequests, text: "istek" },

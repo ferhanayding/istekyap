@@ -1,18 +1,19 @@
 import { ImageResponse } from "next/og";
+import { SHOW_BAND, VENUE } from "@/lib/brand";
 import { FONT, Logo, OG, loadFonts } from "@/lib/og";
 
 // WhatsApp, Instagram, X'te link paylaşılınca görünen önizleme. Derlemede bir kez üretilir.
-export const alt = "İstekYap · LƏYSAN: konserde şarkını sen seç";
+export const alt = `İstekYap · ${SHOW_BAND ? "LƏYSAN" : VENUE}: canlı müzikte şarkını sen seç`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const BAND = "LƏYSAN";
-const LINE = "Konserde şarkını sen seç";
+const BIG = SHOW_BAND ? "LƏYSAN" : VENUE;
+const LINE = "Canlı müzikte şarkını sen seç";
 const CHIPS = ["Şarkı iste", "Sözleri oku", "Oy ver"];
 const SITE = "istekyap.live";
 
 export default async function Image() {
-    const fonts = await loadFonts(["İstekYap.", BAND, LINE, ...CHIPS, SITE].join(""), [500, 800]);
+    const fonts = await loadFonts(["İstekYap.", BIG, LINE, ...CHIPS, SITE].join(""), [500, 800]);
 
     return new ImageResponse(
         (
@@ -53,7 +54,7 @@ export default async function Image() {
 
                 <div style={{ display: "flex", flexDirection: "column" }}>
                     <div style={{ fontSize: 150, fontWeight: 800, letterSpacing: -4, lineHeight: 1 }}>
-                        {BAND}
+                        {BIG}
                     </div>
                     <div style={{ marginTop: 18, fontSize: 52, fontWeight: 500, color: OG.muted }}>
                         {LINE}

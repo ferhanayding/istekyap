@@ -347,7 +347,7 @@ export default function SystemPanel({
                 )}
             </div>
 
-            {/* Oyunlar: "Kim Sarhoş Olmak İster?" (oyunu aç, challenge başlat, kazanan) */}
+            {/* Oyunlar: "Kim Hediye Kazanmak İster?" (oyunu aç, challenge başlat, kazanan) */}
             <GameDash nightOpen={state.nightOpen} onDirty={setPrizeDirty} />
 
             {/* Anahtarlar: gece başlat/bitir bunları kendisi açıp kapatır, gece içinde elle de değişir */}
