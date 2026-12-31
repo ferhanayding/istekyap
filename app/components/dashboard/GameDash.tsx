@@ -14,12 +14,10 @@ import {
     GUESS_ANSWER_MS,
     MATCH_SIZES,
     QUIZ_ANSWER_MS,
-    TUG_COLORS,
     formatGuess,
     matchPhase,
     newerState,
     stepCloses,
-    tugScore,
     type GameKind,
     type GamePlayer,
     type GameState,
@@ -38,7 +36,6 @@ const KIND_LABEL: Record<GameKind, string> = {
     quiz: "❓ Soru",
     closest: "📏 Kim daha yakın",
     ten: "⏱️ Tam 10 saniye",
-    tug: "💪 Halat çekme",
     words: "✍️ İsim Şehir",
 };
 
@@ -53,12 +50,6 @@ const MOVE_GAMES: GameCard[] = [
         emoji: "🏇",
         name: "At yarışı",
         about: "Herkes ekranı sağa kaydırıp atını koşturur, ilk bitiren kazanır. En fazla 25 saniye.",
-    },
-    {
-        id: "tug",
-        emoji: "💪",
-        name: "Halat çekme",
-        about: "Herkes rastgele kırmızı ya da mavi takıma düşer, ipi kendi tarafına kaydırır. 15 saniye.",
     },
     {
         id: "ten",
@@ -239,11 +230,10 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     const reviewing = running && !!words && now >= closesAt;
     const asks = words?.review?.filter((w) => w.ask).length ?? 0;
     const lead = words?.board ? wordsLead(words.board) : null;
-    const tug = round?.tug ? tugScore(round.tug) : null;
 
     const game = [...MOVE_GAMES, ...QUESTION_GAMES, ...WORD_GAMES].find((g) => g.id === picked) ?? MOVE_GAMES[0];
     const hasQuestions = QUESTION_GAMES.some((g) => g.id === picked);
-    const needPlayers = picked === "tug" || picked === "majority" ? 2 : 1;
+    const needPlayers = picked === "majority" ? 2 : 1;
     const ready = players.length >= needPlayers;
     const left = picked === "quiz" ? state?.left.quiz : picked === "closest" ? state?.left.closest : undefined;
 
@@ -485,17 +475,6 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                             </span>
                                         </p>
                                     ))}
-                                </div>
-                            )}
-
-                            {round.tug && tug && (
-                                <div className="mt-2 flex justify-between text-xs font-extrabold tabular-nums">
-                                    <span style={{ color: TUG_COLORS.red }}>
-                                        Kırmızı ({round.tug.red.length}) · kişi başı {tug.red.toFixed(1)}
-                                    </span>
-                                    <span style={{ color: TUG_COLORS.blue }}>
-                                        Mavi ({round.tug.blue.length}) · kişi başı {tug.blue.toFixed(1)}
-                                    </span>
                                 </div>
                             )}
 

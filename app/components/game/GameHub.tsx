@@ -12,13 +12,12 @@ import { DISPLAY_MS } from "@/lib/prizes";
 import WheelView from "./WheelView";
 import MatchView from "./MatchView";
 import TenView from "./TenView";
-import TugView from "./TugView";
 import WordsView from "./WordsView";
 import { PlayerName } from "./shared";
 
 // "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
-// soru, kim daha yakın, tam 10 saniye, halat çekme) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
+// soru, kim daha yakın, tam 10 saniye, İsim Şehir) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
 const ME_KEY = "istekyap:oyuncu";
 const DISMISS_KEY = "istekyap:oyun-sonra";
@@ -47,8 +46,8 @@ const isPlayer = (v: unknown): v is MyPlayer =>
 const isString = (v: unknown): v is string => typeof v === "string";
 
 // Yoklama: canlı bağlantı varken oyunun başladığı, bittiği, açıldığı canlı sinyalle gelir; telefon
-// sadece yedek olarak arada bir sorar. Yarışta ve halat çekmede diğerlerinin yeri saniyede bir.
-const LIVE_POLL_MS = 1_000; // yarış, halat çekme
+// sadece yedek olarak arada bir sorar. Yarışta diğerlerinin yeri saniyede bir.
+const LIVE_POLL_MS = 1_000; // yarış
 const ROUND_POLL_MS = 3_000; // diğer oyunlar sürerken (canlı bağlantı varken)
 const SESSION_POLL_MS = 30_000; // oyun açık, tur yok (canlı bağlantı varken)
 const NOLIVE_PLAYER_MS = 3_000; // canlı bağlantı yokken oyuncu
@@ -71,7 +70,7 @@ function nextMoment(round: GameRound, serverNow: number): number | null {
     }
     // İsim Şehir: yazma bitince herkesin cevabı gelsin
     if (round.words) moments.push(Date.parse(round.words.closesAt) + 1_500);
-    moments.push(Date.parse(round.endsAt) + (round.kind === "race" || round.kind === "tug" ? 1700 : 700));
+    moments.push(Date.parse(round.endsAt) + (round.kind === "race" ? 1700 : 700));
     return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
 }
 // Biten challenge'ın sonucu katılanların ekranında kendiliğinden bu kadar açık kalır
@@ -130,7 +129,7 @@ export default function GameHub() {
     // Çark açıksa kazanan çıktıktan sonra çarkın çevrilmesi beklenir
     const awaitingPrize = state?.prizeOn !== false && !!round?.winner && !round.prize;
     const amPlayer = !!me && me.session === session?.id;
-    const fast = running && (round?.kind === "race" || round?.kind === "tug");
+    const fast = running && round?.kind === "race";
     usePoll(
         load,
         fast
@@ -240,9 +239,7 @@ export default function GameHub() {
                 ? t("Kim daha yakın?")
                 : k === "ten"
                   ? t("Tam 10 saniye")
-                  : k === "tug"
-                    ? t("Halat çekme")
-                    : k === "words"
+                  : k === "words"
                     ? t("İsim Şehir")
                     : round?.quiz?.majority ? t("Çoğunluk Ne Dedi?") : t("Soru");
 
@@ -380,17 +377,6 @@ export default function GameHub() {
                     )}
                     {round.kind === "words" && (
                         <WordsView
-                            key={round.id}
-                            round={round}
-                            players={session.players}
-                            me={joined}
-                            offset={clock.offset}
-                            onClock={onClock}
-                            onClose={closeRound}
-                        />
-                    )}
-                    {round.kind === "tug" && (
-                        <TugView
                             key={round.id}
                             round={round}
                             players={session.players}

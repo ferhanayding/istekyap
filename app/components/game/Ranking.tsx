@@ -3,10 +3,10 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useT, type T } from "@/lib/i18n";
-import { TUG_COLORS, rankRace, rankTug, type GamePlayer, type GameRound } from "@/lib/game-types";
+import { rankRace, type GamePlayer, type GameRound } from "@/lib/game-types";
 import { PlayerRow, standingText } from "./shared";
 
-type Row = { id: string; value: ReactNode; note?: ReactNode; dot?: string };
+type Row = { id: string; value: ReactNode; note?: ReactNode };
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} sn`;
 
@@ -28,14 +28,6 @@ function rankingOf(round: GameRound, t: T): Row[] {
             id: x.id,
             value: secs(x.guess),
             note: t("fark {diff}", { diff: secs(x.diff) }),
-        }));
-    }
-    if (round.tug) {
-        const tug = round.tug;
-        return rankTug(tug).map((id) => ({
-            id,
-            value: t("{n} çekiş", { n: tug.pulls[id] ?? 0 }),
-            dot: TUG_COLORS[tug.red.includes(id) ? "red" : "blue"],
         }));
     }
     return [];
@@ -70,7 +62,6 @@ export default function Ranking({
             mine={i === mine}
             value={r.value}
             note={r.note}
-            dot={r.dot}
         />
     );
 

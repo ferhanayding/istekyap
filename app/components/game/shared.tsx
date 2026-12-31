@@ -39,15 +39,12 @@ export function PlayerRow({
     lead,
     player,
     mine,
-    dot,
     value,
     note,
 }: {
     lead: ReactNode;
     player: Pick<GamePlayer, "name" | "color"> | undefined;
     mine: boolean;
-    /** İsmin başındaki nokta (halat çekmede takım rengi), yoksa oyuncunun rengi */
-    dot?: string;
     value?: ReactNode;
     note?: ReactNode;
 }) {
@@ -65,7 +62,7 @@ export function PlayerRow({
             >
                 <span
                     className="size-2.5 shrink-0 rounded-full"
-                    style={{ background: dot ?? (mine ? "currentColor" : player?.color) }}
+                    style={{ background: mine ? "currentColor" : player?.color }}
                     aria-hidden
                 />
                 <span className="truncate">{player?.name ?? "?"}</span>
@@ -83,14 +80,14 @@ export function PlayerRow({
     );
 }
 
-// Kaydırma sayacı (at yarışı, halat çekme): parmak dir yönünde (1 sağa, -1 sola) SWIPE_PX
+// Kaydırma sayacı (at yarışı): parmak sağa SWIPE_PX
 // kayınca bir sayılır; geri gelince ya da parmak kalkınca yeniden kurulur. Uzun tek bir
 // kaydırma bir sayılır, ileri geri hızlı kaydırmak çok sayılır. Alanın touch-action'ı none
 // olmalı (sayfa kaymasın, geri gitme hareketi tetiklenmesin).
 const SWIPE_PX = 45;
 const REARM_PX = 15;
 
-export function useSwipe(dir: 1 | -1, enabled: boolean, onSwipe: () => void) {
+export function useSwipe(enabled: boolean, onSwipe: () => void) {
     const state = useRef<{ x: number; run: number; back: number; armed: boolean } | null>(null);
     const end = () => {
         state.current = null;
@@ -104,7 +101,7 @@ export function useSwipe(dir: 1 | -1, enabled: boolean, onSwipe: () => void) {
         onPointerMove(e: PointerEvent<HTMLElement>) {
             const s = state.current;
             if (!s || !enabled) return;
-            const dx = (e.clientX - s.x) * dir;
+            const dx = e.clientX - s.x;
             s.x = e.clientX;
             if (dx > 0) {
                 s.run += dx;

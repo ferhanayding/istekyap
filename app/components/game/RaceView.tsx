@@ -44,7 +44,7 @@ export default function RaceView({
     const iFinished = !!entry && credited >= goal;
     const canTap = !!entry && racing && !iFinished;
 
-    const swipe = useSwipe(1, canTap, () => {
+    const swipe = useSwipe(canTap, () => {
         increment();
         navigator.vibrate?.(6);
     });

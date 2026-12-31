@@ -463,28 +463,6 @@ export const DICT = {
     "Basmadın.": { en: "You didn't press.", az: "Basmadın." },
     "{n} kişi bastı": { en: ["{n} pressed", "{n} pressed"], az: "{n} nəfər basdı" },
     "En uçuk zaman": { en: "Wildest time", az: "Ən uçuq vaxt" },
-    // Halat çekme
-    "Halat çekme": { en: "Tug of war", az: "Kəndir çəkmə" },
-    Kırmızı: { en: "Red", az: "Qırmızı" },
-    Mavi: { en: "Blue", az: "Mavi" },
-    "Kırmızı takımdasın: ipi SOLA kaydır! ⬅️": {
-        en: "You're on Red: swipe the rope LEFT! ⬅️",
-        az: "Qırmızı komandadasan: kəndiri SOLA sürüşdür! ⬅️",
-    },
-    "Mavi takımdasın: ipi SAĞA kaydır! ➡️": {
-        en: "You're on Blue: swipe the rope RIGHT! ➡️",
-        az: "Mavi komandadasan: kəndiri SAĞA sürüşdür! ➡️",
-    },
-    "kişi başı {n}": { en: "{n} per player", az: "nəfər başına {n}" },
-    "{n} çekiş": { en: ["{n} pull", "{n} pulls"], az: "{n} çəkiş" },
-    "Süre bitti": { en: "Time's up", az: "Vaxt bitdi" },
-    "{team} takım kazandı! 🎉": { en: "{team} team wins! 🎉", az: "{team} komanda qalib gəldi! 🎉" },
-    "Takımın kazandı!": { en: "Your team won!", az: "Komandan qalib gəldi!" },
-    "Kazanan takımın en çok çekeni birinci olur.": {
-        en: "The top puller on the winning team takes first place.",
-        az: "Qalib komandanın ən çox çəkəni birinci olur.",
-    },
-    "Sen: {n} çekiş": { en: ["You: {n} pull", "You: {n} pulls"], az: "Sən: {n} çəkiş" },
     // Oyun: sunucudan gelen mesajlar
     "Şu an açık oyun yok.": { en: "There's no open game right now.", az: "Hazırda açıq oyun yoxdur." },
     "Bu isim alınmış, başka bir isim yaz.": {

@@ -1,4 +1,4 @@
-// Local only. Run from project root: node scripts/game-load.mjs [race tug ...] (Node 24, no argument: all games).
+// Local only. Run from project root: node scripts/game-load.mjs [race quiz ...] (Node 24, no argument: all games).
 // Real API handlers and game rules, memory tables with artificial 20 ms per query.
 // No credentials, external hosts, CDN, Realtime, production DB or browser rendering.
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -105,11 +105,11 @@ try{
     assert.equal(tables.game_players.length,50);
     console.log('join OK');
     const picked=process.argv.slice(2);
-    for(const kind of picked.length?picked:['race','tug','quiz','closest','ten','wheel','words']){
+    for(const kind of picked.length?picked:['race','quiz','closest','ten','wheel','words']){
         await game.startRound(kind);
         const row=tables.game_rounds.at(-1),round=row.id,start=Date.parse(row.starts_at);
         const entries=()=>tables.game_entries.filter(e=>e.round_id===round);
-        const fast=['race','tug'].includes(kind);
+        const fast=kind==='race';
         const poll=(async()=>{
             for(let t=Date.now();t<Date.parse(row.ends_at);t+=fast?1000:3000){
                 await until(t);
@@ -122,7 +122,7 @@ try{
         if(fast){
             for(let n=1;n<=Math.floor((Date.parse(row.ends_at)-start)/800);n++){
                 await until(start+n*800);
-                expected=ids.map((_,i)=>Math.min(kind==='race'?50:200,n*(i===0?4:2+i%2)));
+                expected=ids.map((_,i)=>Math.min(50,n*(i===0?4:2+i%2)));
                 await burst('tap',i=>({round,taps:expected[i]}));
             }
         }else if(kind!=='wheel'){

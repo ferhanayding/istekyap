@@ -33,11 +33,6 @@ export const GUESS_POINTS = [3, 2, 1] as const;
 export const TEN_TARGET_MS = 10_000;
 export const TEN_VISIBLE_MS = 3_000;
 export const TEN_MAX_MS = 20_000;
-/** Halat çekme: süre, saniyede en fazla sayılan çekiş (hile olmasın), ipin uca dayandığı fark */
-export const TUG_MS = 15_000;
-export const TUG_MAX_PPS = 7;
-export const TUG_SPREAD = 12;
-export const TUG_COLORS = { red: "#f27a64", blue: "#6aa8ff" } as const;
 /** İsim Şehir: yazma süresi, benzersiz ve aynı cevabın puanı */
 export const WORDS_WRITE_MS = 40_000;
 export const WORDS_POINTS = { unique: 10, shared: 5 } as const;
@@ -50,9 +45,8 @@ export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
 /** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
-export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "tug", "words"] as const;
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words"] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
-export type TugTeam = "red" | "blue";
 
 export type GamePlayer = { id: string; name: string; color: string };
 
@@ -75,8 +69,6 @@ export type GameRound = {
     wheel?: { order: string[]; winnerIndex: number; turns: number };
     /** Kim daha yakın maçı: her soruda en yakın üç tahmin 3, 2, 1 puan */
     closest?: Match;
-    /** Halat çekme: takımlar (oyuncu kimlikleri) ve herkesin çekiş sayısı */
-    tug?: { red: string[]; blue: string[]; pulls: Record<string, number> };
     words?: WordsRound;
     /** Tam 10 saniye: guess = basılan an (ms, başlangıçtan), diff = 10 sn'ye uzaklık */
     ten?: {
@@ -255,33 +247,6 @@ export function formatGuess(n: number): string {
 /** Koşu başladıktan elapsedMs sonra en fazla kaç kaydırma sayılır */
 export function tapCap(elapsedMs: number, goal: number): number {
     return Math.min(goal, Math.max(0, Math.ceil((elapsedMs / 1000) * RACE_MAX_TPS) + 3));
-}
-
-/** Koşu başladıktan elapsedMs sonra halat çekmede en fazla kaç çekiş sayılır */
-export function tugCap(elapsedMs: number): number {
-    return Math.max(0, Math.ceil((elapsedMs / 1000) * TUG_MAX_PPS) + 2);
-}
-
-/**
- * Halat çekme skoru: takım başına kişi başı ortalama çekiş (takımlar eşit değilse adil olsun).
- * pos: -1 ip tamamen kırmızıda, +1 tamamen mavide.
- */
-export function tugScore(tug: { red: string[]; blue: string[]; pulls: Record<string, number> }) {
-    const avg = (ids: string[]) =>
-        ids.length ? ids.reduce((sum, id) => sum + (tug.pulls[id] ?? 0), 0) / ids.length : 0;
-    const red = avg(tug.red);
-    const blue = avg(tug.blue);
-    const pos = Math.max(-1, Math.min(1, (blue - red) / TUG_SPREAD));
-    const leader: TugTeam | null = red > blue ? "red" : blue > red ? "blue" : null;
-    return { red, blue, pos, leader };
-}
-
-/** Halat çekme sıralaması: önce kazanan takım, takım içinde en çok çeken (berabereyse sadece çekiş) */
-export function rankTug(tug: { red: string[]; blue: string[]; pulls: Record<string, number> }): string[] {
-    const { leader } = tugScore(tug);
-    const byPulls = (ids: string[]) => [...ids].sort((a, b) => (tug.pulls[b] ?? 0) - (tug.pulls[a] ?? 0));
-    if (!leader) return byPulls([...tug.red, ...tug.blue]);
-    return [...byPulls(tug[leader]), ...byPulls(tug[leader === "red" ? "blue" : "red"])];
 }
 
 /** Yarış sıralaması: önce bitirenler (bitiş anına göre), sonra en çok dokunan */
