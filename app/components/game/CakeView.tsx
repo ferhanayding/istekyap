@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import GroupFact from "./GroupFact";
 import { useT } from "@/lib/i18n";
 import {
     CAKE_END,
@@ -242,9 +243,12 @@ export default function CakeView({
                                         <p>{t("En çok kat kazanır, eşitlikte en düzgün dizen")}</p>
                                     </div>
                                 ) : (
-                                    <p className="text-7xl font-extrabold tabular-nums">
-                                        {Math.max(1, Math.ceil(wait / 1000))}
-                                    </p>
+                                    <>
+                                        <p className="text-7xl font-extrabold tabular-nums">
+                                            {Math.max(1, Math.ceil(wait / 1000))}
+                                        </p>
+                                        <GroupFact className="mt-2 rounded-md bg-page/90 px-4 py-2" />
+                                    </>
                                 )}
                             </div>
                         )}

@@ -276,6 +276,7 @@ export const DICT = {
         az: "Qrup oyun başladanda ekranın açılacaq.",
     },
     "Oyundasın:": { en: "You're in as:", az: "Oyundasan:" },
+    "Biliyor muydun?": { en: "Did you know?", az: "Bilirdinmi?" },
     "Oyuna katıldın": { en: "You're in the game", az: "Oyuna qoşuldun" },
     "İsmi değiştir": { en: "Change name", az: "Adı dəyiş" },
     "Oyuna dön": { en: "Back to the game", az: "Oyuna qayıt" },

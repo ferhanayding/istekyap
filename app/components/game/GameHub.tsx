@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import GroupFact from "./GroupFact";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
@@ -328,6 +329,9 @@ export default function GameHub() {
                             </p>
                         )}
                     </div>
+
+                    {/* Oyunlar arasında beklerken grup hakkında küçük bilgiler */}
+                    {joined && round?.status !== "running" && <GroupFact everyMs={6_000} className="mt-3 min-h-[38px]" />}
 
                     {!full && <div className="mt-2 flex gap-2">
                         {!joined ? (

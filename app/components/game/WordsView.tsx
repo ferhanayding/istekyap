@@ -2,6 +2,7 @@
 
 import { fetchTimed } from "@/lib/use-poll";
 
+import GroupFact from "./GroupFact";
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
@@ -170,6 +171,7 @@ export default function WordsView({
                         <p className="mt-2 text-sm font-bold text-ink">
                             {t("Cevaplar Türkçe olmalı. I ile İ, O ile Ö gibi harfler aynı sayılır.")}
                         </p>
+                        <GroupFact className="mt-8" />
                     </div>
                 )}
 

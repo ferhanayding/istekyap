@@ -2,6 +2,7 @@
 
 import { fetchTimed } from "@/lib/use-poll";
 
+import GroupFact from "./GroupFact";
 import { useState, type PointerEvent } from "react";
 import { useT } from "@/lib/i18n";
 import {
@@ -138,6 +139,7 @@ export default function TenView({
                                     {Math.max(1, Math.ceil((startsAt - now) / 1000))}
                                 </p>
                                 <p className="mt-1 text-sm font-bold text-muted">{t("Hazır ol!")}</p>
+                                <GroupFact className="mt-8" />
                             </>
                         ) : open ? (
                             <>

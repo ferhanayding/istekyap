@@ -1,6 +1,7 @@
 "use client";
 
 import { useSwipeScore } from "./useSwipeScore";
+import GroupFact from "./GroupFact";
 import { useT } from "@/lib/i18n";
 import { SWIPE_GRACE_MS, rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
 import Ranking from "./Ranking";
@@ -152,6 +153,7 @@ export default function RaceView({
                                         {Math.max(1, Math.ceil((startsAt - now) / 1000))}
                                     </span>
                                     <span className="mt-1 text-sm font-bold text-muted">{t("Hazır ol!")}</span>
+                                    <GroupFact className="mt-3 px-4 text-center" />
                                 </>
                             ) : iFinished ? (
                                 <span className="text-2xl font-extrabold text-ink">{t("Bitirdin!")}</span>

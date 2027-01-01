@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import GroupFact from "./GroupFact";
 import { VT323 } from "next/font/google";
 import { useT } from "@/lib/i18n";
 import { SHOW_BAND } from "@/lib/brand";
@@ -377,7 +378,10 @@ export default function SnakeView({
                                 </p>
                             </div>
                         ) : (
-                            <p className="text-[64px] leading-none">{Math.max(1, Math.ceil(wait / 1000))}</p>
+                            <>
+                                <p className="text-[64px] leading-none">{Math.max(1, Math.ceil(wait / 1000))}</p>
+                                <GroupFact plain className="px-2 text-balance text-[19px] leading-[1.05]" />
+                            </>
                         )}
                     </div>
                 )}

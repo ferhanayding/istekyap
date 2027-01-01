@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
+import GroupFact from "./GroupFact";
 import { WHEEL_SPIN_MS, type GamePlayer, type GameRound, type MyPlayer } from "@/lib/game-types";
 import { ME_COLOR, RoundShell, useServerNow } from "./shared";
 
@@ -106,6 +107,7 @@ export default function WheelView({
                     </p>
                 )}
                 <p className="mt-2 text-xs text-faint">{t("{n} kişi çarkta", { n: order.length })}</p>
+                <div className="mt-4 h-10 text-center">{p <= 0 && <GroupFact />}</div>
             </div>
         </RoundShell>
     );

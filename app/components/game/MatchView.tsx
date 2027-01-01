@@ -2,6 +2,7 @@
 
 import { fetchTimed } from "@/lib/use-poll";
 
+import GroupFact from "./GroupFact";
 import { useState, type FormEvent } from "react";
 import { useT } from "@/lib/i18n";
 import {
@@ -195,8 +196,9 @@ export default function MatchView({
                                 {Math.max(1, Math.ceil((opens - now) / 1000))}
                             </p>
                         )}
+                        <GroupFact key={index} className="mt-6 max-w-[300px]" />
                         {index === 0 && match.total > 1 && (
-                            <p className="mt-3 max-w-[300px] text-xs text-muted">
+                            <p className="mt-6 max-w-[300px] text-xs text-muted">
                                 {majority ? t("En çok oy alan şıklar 1 puan. Eşit puanda hız belirler.") : kind === "quiz"
                                     ? t("Her doğru 1 puan. Eşitlikte sadece doğru cevaplarda kalan süreler toplanır.")
                                     : t("Her soruda en yakın 3 tahmin 3, 2, 1 puan alır. Eşitlikte puan getiren tahminlerde kalan süreler toplanır.")}
