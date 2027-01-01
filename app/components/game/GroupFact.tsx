@@ -27,8 +27,10 @@ export default function GroupFact({
     const t = useT();
     const [fact, setFact] = useState(nextFact);
     useEffect(() => {
-        if (!everyMs) return;
-        const timer = setInterval(() => setFact(nextFact()), everyMs);
+        if (!everyMs || !SHOW_BAND) return;
+        const timer = setInterval(() => {
+            if (!document.hidden) setFact(nextFact());
+        }, everyMs);
         return () => clearInterval(timer);
     }, [everyMs]);
 

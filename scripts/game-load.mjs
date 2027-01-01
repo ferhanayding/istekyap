@@ -76,8 +76,9 @@ const modules=new Map(Object.entries({
     '@/lib/live-server':{notifyLive(){}}
 }));
 function load(id){
+    if(id.startsWith('./'))id='@/lib/'+id.slice(2);
     if(modules.has(id))return modules.get(id);
-    assert(/^@\/(lib\/(game[\w-]*|prizes|brand|shared-read|fold|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
+    assert(/^@\/(lib\/(game[\w-]*|answer-slots|snake|cake|prizes|brand|shared-read|fold|rate-limit|visitor-types|blocklist)|app\/api\/game(\/\w+)?\/route)$/.test(id),id);
     const src=readFileSync(id.slice(2)+'.ts','utf8');
     const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     const out={};
@@ -87,7 +88,7 @@ function load(id){
 }
 const {GAME_MAX_PLAYERS:MAX}=load('@/lib/game-types'),EXTRA=10;
 const game=load('@/lib/game');
-const routes=new Map(['','join','tap','answer','guess','stop','words'].map(k=>[k,load('@/app/api/game/'+(k?k+'/':'')+'route')]));
+const routes=new Map(['','join','tap','answer','guess','stop','words','snake','cake'].map(k=>[k,load('@/app/api/game/'+(k?k+'/':'')+'route')]));
 const server=createServer((req,res)=>ctx.run(req.headers.cookie,async()=>{
     try {
         let text='';
@@ -130,9 +131,9 @@ try{
     assert(back.every((v,i)=>v?.player?.id===tables.game_players.find(p=>p.device_id===ids[i]).player_id));
     console.log(MAX,'admitted,',EXTRA,'full,',MAX,'rejoined OK');
     const picked=process.argv.slice(2);
-    for(const variant of picked.length?picked:['race','quiz','majority','insta','closest','ten','wheel','words']){
-        const kind=['majority','insta'].includes(variant)?'quiz':variant;
-        await game.startRound(kind,1,variant==='insta'?'karisik':undefined,variant==='majority');
+    for(const variant of picked.length?picked:['race','quiz','majority','insta','closest','ten','wheel','words','math','snake','cake']){
+        const kind=['majority','insta','math'].includes(variant)?'quiz':variant;
+        await game.startRound(kind,{count:1,insta:variant==='insta'?'karisik':undefined,majority:variant==='majority',math:variant==='math'});
         const row=tables.game_rounds.at(-1),round=row.id,start=Date.parse(row.starts_at);
         for(const cookie of excluded){
             const reply=await fetch(base,{headers:{cookie}});
@@ -164,10 +165,16 @@ try{
         }else if(kind!=='wheel'){
             await until(start+(kind==='ten'?10000:1500));
             const step=row.data.steps?.[0];
+            if(kind==='snake'||kind==='cake'){
+                await until(start+30000);
+                await burst(kind,i=>kind==='snake'?{round,moves:i?[0]:[]}:{round,drops:i?[450+i]:[]});
+            }
             if(kind==='quiz'){
+                assert.equal(!!row.data.majority,variant==='majority');
+                assert.equal(!!row.data.math,variant==='math');
                 if(variant==='insta')await assert.rejects(game.answerQuiz(ids[0],round,0,2),/Geçersiz/);
                 await assert.rejects(game.answerQuiz(excluded[0],round,0,0),/katıl/);
-                await burst('answer',i=>({round,choice:variant==='majority'?(i<30?0:1):(step.answer+(i<10?0:1))%step.options.length}));
+                await burst('answer',i=>({round,choice:variant==='majority'?(i<40?0:1):(step.answer+(i<10?0:1))%step.options.length}));
                 const check=await game.getGameState({since:Date.now(),deviceId:ids[0]});
                 assert.equal(check.round.quiz.steps[0].answer,undefined);
                 assert.equal(check.round.quiz.steps[0].winners,undefined);
@@ -186,11 +193,16 @@ try{
         await until(Date.parse(row.ends_at)+2900);
         const finals=await burst();
         const winner=finals[0]?.round?.winner?.id;
-        assert((winner||kind==='words')&&finals.every(s=>s?.round?.status==='finished'&&s.round.winner?.id===winner));
+        assert((winner||kind==='words'||kind==='snake')&&finals.every(s=>s?.round?.status==='finished'&&s.round.winner?.id===winner));
         assert.equal(entries().length,kind==='wheel'?0:ids.length);
+        if(kind==='snake'||kind==='cake'){
+            const board=finals[0].round[kind].board;
+            assert.equal(board.length,MAX-1);
+            assert.equal(winner,(board[0].points??board[0].floors)>0?board[0].id:undefined);
+        }
         if(fast)for(const e of entries())assert.equal(e.score,expected[ids.indexOf(e.device_id)]);
         if(['ten','closest','race'].includes(kind))assert.equal(winner,tables.game_players.find(p=>p.device_id===ids[0]).player_id);
-        if(kind==='quiz')assert(ids.slice(0,variant==='majority'?30:10).includes(entries().find(e=>e.player_id===winner).device_id));
+        if(kind==='quiz')assert(ids.slice(0,variant==='majority'?40:10).includes(entries().find(e=>e.player_id===winner).device_id));
         console.log(variant,'OK',entries().length,'entries, unanimous winner',new Date().toISOString());
     }
     await game.closeSession();

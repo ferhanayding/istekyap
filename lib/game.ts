@@ -119,7 +119,6 @@ type RoundRow = {
     winner_player_id: string | null;
 };
 type EntryRow = {
-    device_id: string;
     player_id: string;
     score: number;
     choice: number | null;
@@ -289,9 +288,9 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
 // guess ve step sütunları sadece gereken oyunda okunur: SQL yeniden çalıştırılmadıysa diğer
 // oyunlar bozulmasın. Maçta oyuncu başına soru sayısı kadar satır olur.
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
-    const cols = "device_id, player_id, score, choice, answered_at, finished_at";
+    const cols = "player_id, score, choice, answered_at, finished_at";
     const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" || isSoloGame(kind) ? ", guess" : kind === "words" ? ", words" : "";
-    // 150 oyuncu × 10 soru tek bir PostgREST sayfasına sığmayabilir.
+    // Uzun maçları sunucunun sayfa sınırına takılmadan oku.
     const entries: EntryRow[] = [];
     const page = isMatch(kind) ? 900 : GAME_MAX_PLAYERS + 10;
     for (;;) {
@@ -759,6 +758,14 @@ async function readGame() {
     return { session: r.session, round, prizeOn: r.prizeOn, players, entries, now };
 }
 
+// Aynı okumayı paylaşan oyuncular için puan tablosunu bir kere hesapla.
+// Anahtar okumanın kendisi. Yeni cevap geldiğinde eski tablo yeniden kullanılmaz.
+// Cihaz kimliği, selfId ve dashboard'a özel doğru cevaplar burada tutulmaz.
+const playerViews = new WeakMap<Awaited<ReturnType<typeof readGame>>, {
+    pub: GamePlayer[];
+    visibleRound: GameRound | null;
+}>();
+
 // since: canlı sinyalin sürümü (lib/shared-read). reveal: dashboard, her zaman taze okunur.
 export async function getGameState(
     opts: { since?: number; reveal?: boolean; deviceId?: string } = {}
@@ -776,16 +783,21 @@ export async function getGameState(
             session: { id: r.session.id, count: players.length, players: [] },
         };
     }
-    // Kararlar sadece dashboard'a, tur sürerken gider (bitince tura yazılıdır)
-    const known =
-        opts.reveal && round?.kind === "words" && round.status === "running" ? await wordRows(entries) : [];
-    const pub = players.map((p) => ({ id: p.player_id, name: p.name, color: p.color }));
+    let view = opts.reveal ? undefined : playerViews.get(r);
+    if (!view) {
+        const known = opts.reveal && round?.kind === "words" && round.status === "running"
+            ? await wordRows(entries) : [];
+        const pub = players.map((p) => ({ id: p.player_id, name: p.name, color: p.color }));
+        const visibleRound = round ? toRound(round, entries, pub, r.now, !!opts.reveal, known) : null;
+        view = { pub, visibleRound };
+        if (!opts.reveal) playerViews.set(r, view);
+    }
     return {
         now: await gameNow(),
         prizeOn: r.prizeOn,
         stale,
-        session: { id: r.session.id, players: pub, selfId: self?.player_id },
-        round: round ? toRound(round, entries, pub, r.now, !!opts.reveal, known) : null,
+        session: { id: r.session.id, players: view.pub, selfId: self?.player_id },
+        round: view.visibleRound,
     };
 }
 
@@ -878,6 +890,9 @@ export async function startRound(
     let startsAt: number;
     let endsAt: number;
 
+    if ((math && (kind !== "quiz" || insta)) || (insta && kind !== "quiz")) {
+        throw new GameError("Geçersiz oyun.");
+    }
     if (majority && (kind !== "quiz" || insta || math || players.length < 2)) {
         throw new GameError("Çoğunluk Ne Dedi? için en az 2 kişi gerekli.");
     }

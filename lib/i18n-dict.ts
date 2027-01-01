@@ -32,6 +32,7 @@ export const DICT = {
 
     // Alt menü
     "Ana menü": { en: "Main menu", az: "Əsas menyu" },
+    "Oyuncu sayısı": { en: "Player count", az: "Oyunçu sayı" },
     Repertuvar: { en: "Repertoire", az: "Repertuar" },
     "İstekler": { en: "Requests", az: "İstək siyahısı" },
     Yorumlar: { en: "Comments", az: "Şərhlər" },

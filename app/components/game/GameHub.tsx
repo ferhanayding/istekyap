@@ -308,9 +308,17 @@ export default function GameHub() {
                 <div className="border-y-2 border-accent py-3">
                     <div className="flex items-center gap-2">
                         <h2 className="min-w-0 flex-1 text-balance font-display text-[22px] font-extrabold leading-none text-ink">{heading}</h2>
-                        <span className="shrink-0 font-mono text-[13px] font-medium text-muted">
-                            {count}/{GAME_MAX_PLAYERS}
-                        </span>
+                        <div className="w-20 shrink-0 text-right">
+                            <span className="font-mono text-[13px] font-medium tabular-nums text-ink">
+                                {count}<span className="text-muted">/{GAME_MAX_PLAYERS}</span>
+                            </span>
+                            <div role="meter" aria-label={t("Oyuncu sayısı")} aria-valuenow={count}
+                                aria-valuemin={0} aria-valuemax={GAME_MAX_PLAYERS}
+                                className="mt-1 h-1 overflow-hidden rounded-full bg-line">
+                                <div className="h-full rounded-full bg-accent motion-safe:transition-[width]"
+                                    style={{ width: Math.min(100, count / GAME_MAX_PLAYERS * 100) + "%" }} />
+                            </div>
+                        </div>
                     </div>
 
                     <div className="mt-1.5 text-sm text-muted" role="status">
