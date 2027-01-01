@@ -1,7 +1,7 @@
 import type { PrizeSpin } from "./prizes";
-// "Kim Hediye Kazanmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
+// "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
-export const GAME_TITLE = "Kim Hediye Kazanmak İster?";
+export const GAME_TITLE = "Kim Sarhoş Olmak İster?";
 
 /** Bir oturuma en fazla bu kadar kişi katılabilir. Değişirse supabase/oyun-kontenjan.sql de değişmeli */
 export const GAME_MAX_PLAYERS = 60;
@@ -192,7 +192,7 @@ export type MyPlayer = { session: string; id: string; name: string; color: strin
 
 // Rastgele komik isimler: yazmayana biri verilir, sonuna iki haneli sayı eklenir
 export const FUNNY_NAMES = [
-    "HızlıKaplumbağa", "UykucuKartal", "DansçıPenguen", "UykusuzBaykuş", "BalcıAyı",
+    "HızlıKaplumbağa", "UykucuKartal", "DansçıPenguen", "SarhoşBaykuş", "ÇakırkeyfAyı",
     "GevezeBalık", "TembelÇita", "ŞaşkınZürafa", "KorkakAslan", "AceleciSalyangoz",
     "FiyakalıHoroz", "MeraklıKedi", "ÇapkınPapağan", "AlınganKirpi", "HavalıKoyun",
     "ŞımarıkTavşan", "HuysuzKeçi", "NeşeliMaymun", "MahcupFil", "ÇılgınHamster",
@@ -208,7 +208,7 @@ export const FUNNY_NAMES = [
     "KokoreççiKoç", "MantıcıManda", "KumpirciKuzu", "PilavcıPelikan", "BörekçiBukalemun",
     "LokumcuLeopar", "TurşucuTurna", "GeceKuşu", "HorlayanHipopotam", "ZıplayanZebra",
     "GülenGergedan", "AğlakAyıcık", "KaprisliKanarya", "MızmızMandalina", "SevimliSucuk",
-    "ÇıtırPatates", "KıtırKurabiye", "TüylüTerlik", "KahkahacıKuzgun", "BeyinsizBezelye",
+    "ÇıtırPatates", "KıtırKurabiye", "TüylüTerlik", "KafasıGüzelKuzgun", "BeyinsizBezelye",
     "AkıllıAvokado", "DertliDomates", "HüzünlüHavuç", "KeyifliKabak", "UmursamazUskumru",
     "HevesliHamsi", "CoşkuluCaretta", "ÖfkeliÖrümcek", "TakıntılıTukan", "ŞakacıŞebek",
     "PofuduPanter", "FırlamaFare", "DalgacıDenizatı", "EfsaneEşekarısı", "ŞampiyonSardalya",

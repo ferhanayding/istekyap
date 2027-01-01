@@ -2,6 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getPlaylist } from "@/lib/playlist";
 import { allRows as all } from "@/lib/all-rows";
+import { gameStats, readGameRows } from "@/lib/game-stats";
 import type { SongStat, Stats, StatsResponse } from "@/lib/stats-types";
 
 // Dashboard İstatistik sekmesi. "Bu gece" = "Geceyi başlat"tan beri; gece bitince
@@ -53,7 +54,8 @@ function compute(
     votes: VoteRow[],
     voteHist: VoteHistRow[],
     comments: CommentRow[],
-    meta: Map<string, Meta>
+    meta: Map<string, Meta>,
+    games: Stats["games"]
 ): Stats {
     const songs = new Map<string, SongStat>();
     const song = (id: string): SongStat => {
@@ -161,6 +163,7 @@ function compute(
         comments: comments.length,
         hours,
         songs: list,
+        games,
     };
 }
 
@@ -184,7 +187,7 @@ async function nightInfo(): Promise<NightRow | null> {
 const ms = (iso: string) => new Date(iso).getTime();
 
 export async function getStats(): Promise<StatsResponse> {
-    const [reqs, devices, plays, votes, voteHist, comments, playlist, info] = await Promise.all([
+    const [reqs, devices, plays, votes, voteHist, comments, playlist, info, gameRows] = await Promise.all([
         all<ReqRow>(
             "requests",
             "spotify_id, name, artists, cover, status, request_count, created_at, last_requested_at, archived_at"
@@ -196,6 +199,7 @@ export async function getStats(): Promise<StatsResponse> {
         all<CommentRow>("comments", "rating, created_at"),
         getPlaylist().then((p) => p.tracks).catch(() => []),
         nightInfo(),
+        readGameRows(),
     ]);
 
     // Şarkı adı/kapağı: playlist, sonra istekler, sonra çalma geçmişi
@@ -252,9 +256,10 @@ export async function getStats(): Promise<StatsResponse> {
         votes.filter((v) => inNight(v.updated_at)),
         [],
         comments.filter((c) => inNight(c.created_at)),
-        meta
+        meta,
+        gameRows && gameStats(gameRows, inNight)
     );
-    const total = compute(reqs, devices, plays, votes, voteHist, comments, meta);
+    const total = compute(reqs, devices, plays, votes, voteHist, comments, meta, gameRows && gameStats(gameRows, () => true));
 
     // Geçmiş geceler: her arşivleme bir gece
     const byNight = new Map<string, ReqRow[]>();
@@ -264,8 +269,14 @@ export async function getStats(): Promise<StatsResponse> {
         list.push(r);
         byNight.set(r.archived_at, list);
     }
+    // Oyun, açıldıktan sonraki ilk arşivlemenin gecesine yazılır (en fazla 12 saat sonrası)
+    const archives = [...byNight.keys()].sort((a, b) => ms(a) - ms(b));
+    const nightOf = (iso: string) => archives.find((a) => ms(a) >= ms(iso) && ms(a) - ms(iso) < 12 * 3600_000);
     const nights = [...byNight.entries()]
-        .map(([archivedAt, rows]) => ({
+        .map(([archivedAt, rows]) => ({ archivedAt, rows, g: gameRows && gameStats(gameRows, (at) => nightOf(at) === archivedAt) }))
+        .map(({ archivedAt, rows, g }) => ({
+            games: g?.games.length ?? 0,
+            gamePeople: g?.people ?? 0,
             archivedAt,
             startedAt: rows.reduce((m, r) => (r.created_at < m ? r.created_at : m), rows[0].created_at),
             requests: rows.reduce((n, r) => n + (r.request_count ?? 1), 0),

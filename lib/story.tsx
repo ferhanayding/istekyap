@@ -3,7 +3,6 @@ import { getStats } from "@/lib/stats";
 import type { SongStat } from "@/lib/stats-types";
 import { FONT, Logo, OG, loadFonts } from "@/lib/og";
 import { INSTAGRAM_HANDLE } from "@/app/components/Instagram";
-import { VENUE } from "@/lib/brand";
 
 // Gecenin özeti, Instagram hikâyesi boyutunda (app/api/dashboard/story). Sayılar İstatistik
 // sekmesindeki "Bu gece" / "Son gece" ile aynı.
@@ -63,13 +62,17 @@ export type StoryView = {
     /** Gecede çalınan bütün şarkıların sayısı (en büyük sayı) */
     played: string;
     tiles: { value: string; text: string }[];
-    /** En çok istenen şarkılar (en fazla 5) */
+    /** Gecenin oyunları; oyun oynanmadıysa boş */
+    games: { value: string; text: string }[];
+    /** En çok istenen şarkılar (en fazla 5, oyun da varsa 3) */
     requested: SongRow[];
     /** En çok beğenilen şarkı */
     liked: SongRow | null;
 };
 
 const TOP_REQUESTED = 5;
+// Oyun kutusu da varsa kart taşmasın
+const TOP_WITH_GAMES = 3;
 
 // Gecenin sayıları, en çok istenenler ve en çok beğenilen (kapaklarıyla), yazı tipi
 export async function prepareStory() {
@@ -77,10 +80,12 @@ export async function prepareStory() {
     const night = stats.night;
     const at = new Date(stats.since ?? stats.until ?? Date.now());
 
+    const played = night.games?.games.length ? night.games : null;
+
     const requested = night.songs
         .filter((s) => s.requests > 0)
         .sort((a, b) => b.requests - a.requests || b.likes - a.likes)
-        .slice(0, TOP_REQUESTED);
+        .slice(0, played ? TOP_WITH_GAMES : TOP_REQUESTED);
     const liked = top(night.songs, (s) => s.likes, (s) => -s.dislikes);
     const covers = await Promise.all([...requested, ...(liked ? [liked] : [])].map((s) => coverData(s.cover)));
 
@@ -94,13 +99,20 @@ export async function prepareStory() {
 
     const view: StoryView = {
         label: stats.nightOpen ? "BU GECE" : "GECENİN ÖZETİ",
-        date: `${VENUE} · ${dayFmt.format(at)}`,
+        date: dayFmt.format(at),
         played: num.format(night.plays),
         tiles: [
             { value: night.totalRequests, text: "istek" },
-            { value: night.people, text: "kişi" },
+            { value: night.people, text: "kişi istedi" },
             { value: night.likes, text: "beğeni" },
         ].map((t) => ({ value: num.format(t.value), text: t.text })),
+        games: played
+            ? [
+                { value: num.format(played.people), text: "kişi oynadı" },
+                { value: num.format(played.games.length), text: "oyun" },
+                { value: num.format(played.peak), text: "en kalabalık oyun" },
+            ]
+            : [],
         requested: requested.map((s, i) => row(s, i + 1, `${num.format(s.requests)} istek`, covers[i], 30)),
         liked: liked ? row(liked, 1, `${num.format(liked.likes)} beğeni`, covers[requested.length], 30) : null,
     };
@@ -117,11 +129,12 @@ export async function prepareStory() {
             PLAYED,
             REQUESTED,
             LIKED,
+            GAMES,
             "0123456789",
             view.label,
             view.date,
             view.played,
-            ...view.tiles.flatMap((t) => [t.value, t.text]),
+            ...[...view.tiles, ...view.games].flatMap((t) => [t.value, t.text]),
             ...songs.flatMap((r) => [r.badge, r.name, r.artists]),
         ].join(""),
         [500, 800]
@@ -133,6 +146,7 @@ export async function prepareStory() {
 const PLAYED = "şarkı çaldık";
 const REQUESTED = "EN ÇOK İSTENENLER";
 const LIKED = "EN ÇOK BEĞENİLEN";
+const GAMES = "OYUNLAR";
 
 const card = {
     display: "flex",
@@ -185,7 +199,7 @@ function Song({ row, showRank }: { row: SongRow; showRank: boolean }) {
     );
 }
 
-export function StoryImage({ label, date, played, tiles, requested, liked }: StoryView) {
+export function StoryImage({ label, date, played, tiles, games, requested, liked }: StoryView) {
     const sectionTitle = { fontSize: 26, fontWeight: 800, letterSpacing: 4, color: OG.accent } as const;
     return (
         <div
@@ -272,6 +286,21 @@ export function StoryImage({ label, date, played, tiles, requested, liked }: Sto
                     ))}
                 </div>
             </div>
+
+            {/* Oyunlar: kaç kişi oynadı, kaç oyun oynandı, en kalabalık oyun */}
+            {games.length > 0 && (
+                <div style={{ ...card, flexDirection: "column", gap: 10, padding: "20px 30px", marginTop: 20 }}>
+                    <div style={sectionTitle}>{GAMES}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        {games.map((g) => (
+                            <div key={g.text} style={{ display: "flex", flexDirection: "column" }}>
+                                <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>{g.value}</div>
+                                <div style={{ fontSize: 30, fontWeight: 500, color: OG.muted, marginTop: 6 }}>{g.text}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
 
             {/* En çok istenenler */}
             <div style={{ ...card, flexDirection: "column", gap: 18, padding: "26px 30px", marginTop: 20 }}>

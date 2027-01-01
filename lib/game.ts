@@ -57,7 +57,7 @@ import {
     type WordsRound,
 } from "@/lib/game-types";
 
-// "Kim Hediye Kazanmak İster?" (supabase/oyunlar.sql). Akış: dashboard "Oyunu aç" → ziyaretçiler bir
+// "Kim Sarhoş Olmak İster?" (supabase/oyunlar.sql). Akış: dashboard "Oyunu aç" → ziyaretçiler bir
 // isimle katılır → dashboard challenge başlatır (yarış / çark / soru / kim daha yakın, en fazla 30 sn) → kazanan
 // herkesin ekranında ve dashboard'da. Yarışta dokunuşlar saniyede bir toplu gelir.
 

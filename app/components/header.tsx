@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { useSystem } from "@/lib/system-context";
 import CommentButton from "./CommentButton";
 import LangSwitch from "./LangSwitch";
-import { SHOW_BAND, VENUE } from "@/lib/brand";
+import { SHOW_BAND } from "@/lib/brand";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, InstagramIcon } from "./Instagram";
 
 export default function Header() {
@@ -17,13 +17,9 @@ export default function Header() {
     return (
         <header className="relative shrink-0 px-5 pb-2 pt-3">
             <div className="flex items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-[23px] font-extrabold leading-none tracking-[-1px]">
-                        İstekYap<span className="text-accent">.</span>
-                    </h1>
-                    {/* Mekân. "uppercase" yok: sayfa Türkçe olduğu için "MAİSON" yazardı */}
-                    <p className="mt-1 text-xs font-bold leading-none tracking-[2px] text-muted">{VENUE}</p>
-                </div>
+                <h1 className="text-[23px] font-extrabold leading-none tracking-[-1px]">
+                    İstekYap<span className="text-accent">.</span>
+                </h1>
 
                 <div className="flex shrink-0 items-center gap-2">
                     <CommentButton />

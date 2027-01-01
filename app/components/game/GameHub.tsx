@@ -15,7 +15,7 @@ import TenView from "./TenView";
 import WordsView from "./WordsView";
 import { PlayerName } from "./shared";
 
-// "Kim Hediye Kazanmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
+// "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
 // soru, kim daha yakın, tam 10 saniye, İsim Şehir) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
@@ -289,7 +289,7 @@ export default function GameHub() {
             <section className="relative z-10 shrink-0 px-5 pt-2" aria-label={GAME_TITLE}>
                 <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-3">
                     <div className="flex items-center gap-2">
-                        <span aria-hidden className="text-base leading-none">🎁</span>
+                        <span aria-hidden className="text-base leading-none">🍻</span>
                         <h2 className="min-w-0 flex-1 truncate text-sm font-extrabold text-ink">{GAME_TITLE}</h2>
                         <span className="shrink-0 text-xs font-bold text-muted">
                             {count}/{GAME_MAX_PLAYERS}

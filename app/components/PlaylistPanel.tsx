@@ -9,7 +9,7 @@ import { CLEAR_SEARCH_EVENT } from "@/lib/scroll";
 import { addedInfo } from "@/lib/added";
 import { fold } from "@/lib/fold";
 import { useT } from "@/lib/i18n";
-import { SHOW_BAND, VENUE } from "@/lib/brand";
+import { SHOW_BAND } from "@/lib/brand";
 import TrackItem from "./TrackItem";
 
 export default function PlaylistPanel({
@@ -140,7 +140,7 @@ export default function PlaylistPanel({
                 )}
 
                 <p className="py-6 text-center text-xs tracking-wider text-faint">
-                    MADE FOR MUSIC LOVERS · {SHOW_BAND ? "LƏYSAN" : VENUE.toUpperCase()}
+                    MADE FOR MUSIC LOVERS{SHOW_BAND && " · LƏYSAN"}
                 </p>
             </div>
         </>

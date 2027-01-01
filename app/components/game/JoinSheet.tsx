@@ -121,7 +121,7 @@ export default function JoinSheet({
                     <X size={17} />
                 </button>
 
-                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🎁"}</p>
+                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🍻"}</p>
                 <h2 id="oyun-baslik" className="mt-1 pr-10 text-xl font-extrabold tracking-tight">
                     {intro ? t("Hoş geldin! Adın ne?") : GAME_TITLE}
                 </h2>

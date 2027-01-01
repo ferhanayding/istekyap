@@ -97,10 +97,10 @@ export const GUESSES: GuessQuestion[] = [
     { q: "Bir günde kaç saniye vardır?", a: 86400, unit: "saniye" },
 
     // Yeme içme
-    { q: "Standart bir kutu kola kaç mililitredir?", a: 330, unit: "ml" },
-    { q: "Bir litre süt kaç gram gelir?", a: 1030, unit: "gram" },
+    { q: "Bir şişe şarap kaç mililitredir?", a: 750, unit: "ml" },
+    { q: "Rakı genelde yüzde kaç alkollüdür?", a: 45, unit: "%" },
     { q: "Bir kutu kolada kaç küp şeker kadar şeker vardır?", a: 9, unit: "küp" },
-    { q: "Bir fincan espresso kaç mililitredir?", a: 30, unit: "ml" },
+    { q: "Tek shot espresso kaç mililitredir?", a: 30, unit: "ml" },
     { q: "Orta boy bir muz kaç kaloridir?", a: 105, unit: "kalori" },
     { q: "Bir tavuk yumurtası kaç gram gelir?", a: 60, unit: "gram" },
 

@@ -118,9 +118,9 @@ export async function spotifyFetch(url: string): Promise<Response> {
     }
 }
 
-// Repertuvar: sitedeki şarkılar bu Spotify listesinden gelir (linkin sonundaki ID, "yılbaşı" listesi).
+// Repertuvar: sitedeki şarkılar bu Spotify listesinden gelir (linkin sonundaki ID).
 // Değiştirip yayınlayınca dashboard'da "Spotify'dan yenile"ye bas; "Geceyi başlat" da yeniler.
-const PLAYLIST_ID = "10UkMmHor51BWHBM23zwvM";
+const PLAYLIST_ID = "7HdjCapooMbW7Ja8ajYIHW";
 
 export async function getPlaylistTracks(): Promise<Track[]> {
     const tracks: Track[] = [];

@@ -152,7 +152,7 @@ function dashboardReader(read: () => Promise<boolean>) {
     };
 }
 
-// Dashboard → Sistem → Kim Hediye Kazanmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
+// Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
 export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; onDirty: (dirty: boolean) => void }) {
     const [state, setState] = useState<DashState | null>(null);
@@ -313,7 +313,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     return (
         <div className="rounded-lg bg-surface p-4">
             <p className="flex items-center gap-2 text-base font-bold text-ink">
-                <span aria-hidden>🎁</span>
+                <span aria-hidden>🍻</span>
                 {GAME_TITLE}
                 {session && <span className="ml-auto text-xs font-bold text-muted">{players.length}/{GAME_MAX_PLAYERS} kişi</span>}
             </p>
@@ -337,7 +337,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                         onClick={() => void act({ action: "open" })}
                         className={`${btn} mt-3 w-full bg-accent text-on-accent`}
                     >
-                        🎁 Oyunu aç
+                        🍻 Oyunu aç
                     </button>
                 </>
             )}

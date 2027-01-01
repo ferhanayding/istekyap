@@ -1,14 +1,14 @@
 import { ImageResponse } from "next/og";
-import { SHOW_BAND, VENUE } from "@/lib/brand";
+import { SHOW_BAND } from "@/lib/brand";
 import { FONT, Logo, OG, loadFonts } from "@/lib/og";
 
 // WhatsApp, Instagram, X'te link paylaşılınca görünen önizleme. Derlemede bir kez üretilir.
-export const alt = `İstekYap · ${SHOW_BAND ? "LƏYSAN" : VENUE}: canlı müzikte şarkını sen seç`;
+export const alt = `İstekYap${SHOW_BAND ? " · LƏYSAN" : ""}: konserde şarkını sen seç`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const BIG = SHOW_BAND ? "LƏYSAN" : VENUE;
-const LINE = "Canlı müzikte şarkını sen seç";
+const BIG = SHOW_BAND ? "LƏYSAN" : "Canlı müzik";
+const LINE = "Konserde şarkını sen seç";
 const CHIPS = ["Şarkı iste", "Sözleri oku", "Oy ver"];
 const SITE = "istekyap.live";
 

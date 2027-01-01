@@ -161,7 +161,7 @@ export function RoundShell({
                 <div className="flex shrink-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-bold text-accent">
-                            🎁 {GAME_TITLE}
+                            🍻 {GAME_TITLE}
                         </p>
                         <h2 className="truncate text-lg font-extrabold tracking-tight">{title}</h2>
                     </div>

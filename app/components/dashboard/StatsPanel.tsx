@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, RefreshCw, X } from "lucide-react";
 import type { NightSummary, SongStat, Stats, StatsResponse } from "@/lib/stats-types";
+import GameStatsCard from "./GameStatsCard";
 import StoryButton from "./StoryButton";
 
 type Range = "night" | "total";
@@ -145,6 +146,7 @@ export default function StatsPanel() {
             {stats && (
                 <>
                     <Summary stats={stats} />
+                    {stats.games && <GameStatsCard key={range} stats={stats.games} showDay={range === "total"} />}
                     <HourChart hours={stats.hours} />
                     <TopLists stats={stats} list={list} onList={setList} onSong={setDetail} />
                     {range === "total" && <Nights nights={data?.nights ?? []} />}
@@ -406,6 +408,7 @@ function Nights({ nights }: { nights: NightSummary[] }) {
                                         <span className="block text-xs text-muted">
                                             {n.requests} istek · {n.songs.length} şarkı · {n.played} çalındı
                                             {n.rejected ? ` · ${n.rejected} reddedildi` : ""}
+                                            {n.games ? ` · ${n.games} oyun, ${n.gamePeople} oyuncu` : ""}
                                         </span>
                                     </span>
                                     <ChevronDown
