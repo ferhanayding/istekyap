@@ -13,7 +13,6 @@ import {
 import { MAX_NEXT_SHOW } from "@/lib/visitor-types";
 import EqBars from "../EqBars";
 import StoryButton from "./StoryButton";
-import GameDash from "./GameDash";
 
 // "Geceyi bitir"den sonra geri alma süresi (sunucudaki UNDO_END_MS ile aynı)
 const UNDO_MS = 10 * 60_000;
@@ -226,7 +225,6 @@ export default function SystemPanel({
 
     // Saat yazıları ve "Geri al"ın süresi için: yarım dakikada bir güncellenir
     const [now, setNow] = useState(0);
-    const [prizeDirty, setPrizeDirty] = useState(false);
     useEffect(() => {
         const tick = () => setNow(Date.now());
         const first = setTimeout(tick, 0);
@@ -312,7 +310,7 @@ export default function SystemPanel({
                 ) : (
                     <button
                         type="button"
-                        disabled={busy || prizeDirty}
+                        disabled={busy}
                         onClick={() =>
                             run(
                                 { action: "start_night" },
@@ -322,7 +320,7 @@ export default function SystemPanel({
                         className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                     >
                         <Play size={16} fill="currentColor" />
-                        {prizeDirty ? "Önce ödülleri kaydet" : "Geceyi başlat"}
+                        Geceyi başlat
                     </button>
                 )}
 
@@ -346,9 +344,6 @@ export default function SystemPanel({
                     <StoryButton className="mt-2 w-full" />
                 )}
             </div>
-
-            {/* Oyunlar: "Kim Sarhoş Olmak İster?" (oyunu aç, challenge başlat, kazanan) */}
-            <GameDash nightOpen={state.nightOpen} onDirty={setPrizeDirty} />
 
             {/* Anahtarlar: gece başlat/bitir bunları kendisi açıp kapatır, gece içinde elle de değişir */}
             <div className="rounded-lg bg-surface px-4 py-1">

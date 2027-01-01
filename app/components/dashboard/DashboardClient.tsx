@@ -7,6 +7,7 @@ import {
     BarChart3,
     Check,
     CheckCheck,
+    Gamepad2,
     ListMusic,
     LogOut,
     MessageCircleHeart,
@@ -29,6 +30,7 @@ import EqBars from "../EqBars";
 import { ToastProvider, useToast } from "../Toast";
 import LoadingTracks from "../LoadingTracks";
 import CommentsPanel from "./CommentsPanel";
+import GameDash from "./GameDash";
 import LyricsBar from "./LyricsBar";
 import { LyricsProvider, LyricsButton } from "../LyricsSheet";
 import SongStats from "./SongStats";
@@ -40,7 +42,7 @@ import { POLL_MAX_OPTIONS } from "@/lib/poll-types";
 import { timeAgo, useT } from "@/lib/i18n";
 
 type Status = "pending" | "approved" | "played" | "rejected";
-type Main = "requests" | "playlist" | "stats" | "comments" | "system";
+type Main = "requests" | "playlist" | "games" | "stats" | "comments" | "system";
 type Tab = Status | "all";
 
 const STATUS_ORDER: Record<Status, number> = {
@@ -89,6 +91,7 @@ const TABS: { key: Tab; label: string }[] = [
 const MAIN_TABS: { key: Main; label: string; Icon: typeof ListMusic }[] = [
     { key: "requests", label: "İstekler", Icon: ListMusic },
     { key: "playlist", label: "Playlist", Icon: Music2 },
+    { key: "games", label: "Oyunlar", Icon: Gamepad2 },
     { key: "stats", label: "İstatistik", Icon: BarChart3 },
     { key: "comments", label: "Yorumlar", Icon: MessageSquareText },
     { key: "system", label: "Sistem", Icon: SlidersHorizontal },
@@ -205,6 +208,14 @@ function useStoredTab<T extends string>(
 function DashboardInner() {
     const [items, setItems] = useState<RequestRow[] | null>(null);
     const [main, setMain] = useStoredTab<Main>("dash-main", "requests", MAIN_TABS);
+    // Ödül listesi yazılıp kaydedilmediyse Oyunlar'dan çıkarken sorulur (sekme kapanınca yazılan silinir)
+    const [prizeDirty, setPrizeDirty] = useState(false);
+    function goTo(next: Main) {
+        if (next === main) return;
+        if (prizeDirty && !window.confirm("Ödülleri kaydetmedin. Çıkarsan yazdıkların silinir. Çıkılsın mı?")) return;
+        setPrizeDirty(false);
+        setMain(next);
+    }
     const [tab, setTab] = useStoredTab<Tab>("dash-tab", "all", TABS);
     const [error, setError] = useState<string | null>(null);
     const [busyId, setBusyId] = useState<string | null>(null);
@@ -519,7 +530,7 @@ function DashboardInner() {
                         <span>Gece kapalı: çalma ve onaylama yapılamaz.</span>
                         <button
                             type="button"
-                            onClick={() => setMain("system")}
+                            onClick={() => goTo("system")}
                             className="shrink-0 rounded-full bg-danger px-3 py-1.5 text-xs font-extrabold text-page"
                         >
                             Geceyi başlat
@@ -537,6 +548,14 @@ function DashboardInner() {
                 />
                 {main === "system" ? (
                     <SystemPanel system={system} onChanged={() => void load()} />
+                ) : main === "games" ? (
+                    <div className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]">
+                        {system.state ? (
+                            <GameDash nightOpen={system.state.nightOpen} onDirty={setPrizeDirty} />
+                        ) : (
+                            <p className="text-sm text-muted">Yükleniyor…</p>
+                        )}
+                    </div>
                 ) : main === "comments" ? (
                     <CommentsPanel />
                 ) : main === "stats" ? (
@@ -815,7 +834,7 @@ function DashboardInner() {
                 aria-label="Dashboard menüsü"
                 className="relative z-30 shrink-0 border-t border-line bg-page/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur"
             >
-                <ul className="grid grid-cols-5" role="tablist">
+                <ul className="grid grid-cols-6" role="tablist">
                     {MAIN_TABS.map(({ key, label, Icon }) => {
                         const active = main === key;
                         return (
@@ -824,7 +843,7 @@ function DashboardInner() {
                                     type="button"
                                     role="tab"
                                     aria-selected={active}
-                                    onClick={() => setMain(key)}
+                                    onClick={() => goTo(key)}
                                     className="group flex w-full flex-col items-center gap-1 rounded-lg py-1"
                                 >
                                     <span
@@ -842,7 +861,7 @@ function DashboardInner() {
                                         )}
                                     </span>
                                     <span
-                                        className={`text-xs font-bold ${active ? "text-ink" : "text-muted"
+                                        className={`text-[11px] font-bold sm:text-xs ${active ? "text-ink" : "text-muted"
                                             }`}
                                     >
                                         {label}

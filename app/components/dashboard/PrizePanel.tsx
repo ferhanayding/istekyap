@@ -11,7 +11,7 @@ type Row = { key: number; icon: string; label: string; count: string; rare: bool
 
 const pct = (w: number) => "%" + (w * 100).toLocaleString("tr-TR", { maximumSignificantDigits: 3 });
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster? → Ödül çarkı. Gece kapalıyken sıradaki gecenin
+// Dashboard → Oyunlar → Kim Sarhoş Olmak İster? → Ödül çarkı. Gece kapalıyken sıradaki gecenin
 // ödülleri eklenir, silinir, adedi girilir; gece açıkken stok kilitli, kazanana çark buradan çevrilir.
 export default function PrizePanel({ open, round, reload, now, onDirty }: {
     onDirty: (dirty: boolean) => void; open: boolean; round: GameRound | null; reload: () => Promise<void>; now: number;

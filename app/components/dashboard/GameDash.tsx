@@ -159,7 +159,7 @@ function dashboardReader(read: () => Promise<boolean>) {
     };
 }
 
-// Dashboard → Sistem → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
+// Dashboard → Oyunlar → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
 export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; onDirty: (dirty: boolean) => void }) {
     const [state, setState] = useState<DashState | null>(null);
@@ -318,14 +318,17 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     );
 
     return (
-        <div className="rounded-lg bg-surface p-4">
+        <div className="flex flex-col rounded-lg bg-surface p-4">
             <p className="flex items-center gap-2 text-base font-bold text-ink">
                 <span aria-hidden>🍻</span>
                 {GAME_TITLE}
                 {session && <span className="ml-auto text-xs font-bold text-muted">{players.length}/{GAME_MAX_PLAYERS} kişi</span>}
             </p>
 
-            <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={async () => void (await load(true))} now={now} onDirty={onDirty} />
+            {/* Ödüller en altta durur; gecede kazanan çıkınca çark düğmesi hemen adının altına gelir */}
+            <div className={nightOpen && round?.status === "finished" && round.winner ? "order-1" : "order-3"}>
+                <PrizePanel key={String(nightOpen)} open={nightOpen} round={round} reload={async () => void (await load(true))} now={now} onDirty={onDirty} />
+            </div>
             {round?.prize && round.winner && now > 0 && now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={offset} />
             )}
@@ -333,7 +336,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
             {!session && !problem && (
                 <>
-                    <p className="mt-1 text-xs text-muted">
+                    <p className="mt-3 text-xs text-muted">
                         Açınca sitedeki herkesin ekranına &quot;Katıl&quot; penceresi düşer, herkes bir isimle
                         katılır (yazmayana komik bir isim verilir). Sonra buradan oyun başlatırsın; kazananın
                         adı burada çıkar.
@@ -571,7 +574,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
                     {/* Oyun başlat: önce oyun, sonra ayarı, en altta tek başlat düğmesi */}
                     {!running && (
-                        <div className="mt-4">
+                        <div className="order-2 mt-4">
                             <p className="text-sm font-extrabold text-ink">Hangi oyunu başlatalım?</p>
                             <div role="radiogroup" aria-label="Oyun seç">
                                 <p className="mt-2 text-[11px] font-bold text-muted">Hareketli oyunlar</p>
@@ -644,7 +647,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                         onClick={() =>
                             void act({ action: "close" }, "Oyun kapatılsın mı? Kart herkesin ekranından kalkar.")
                         }
-                        className={`${btn} mt-3 w-full bg-raised text-danger`}
+                        className={`${btn} order-2 mt-3 w-full bg-raised text-danger`}
                     >
                         Oyunu kapat
                     </button>

@@ -569,7 +569,7 @@ function Keypad({ press }: { press: (dir: Dir) => (e: PointerEvent) => void }) {
     );
 }
 
-// Instagram 2002'de olsaydı: yananın ekranına grubun profili gelir
+// Eski telefonda Instagram: yananın ekranına grubun profili gelir
 function InstagramScreen({ title, note }: { title: string; note: string | null }) {
     const t = useT();
     const line = (
@@ -582,10 +582,7 @@ function InstagramScreen({ title, note }: { title: string; note: string | null }
     return (
         <>
             {line}
-            <div className="flex items-center justify-between bg-[#1f2a08] px-1.5 text-[20px] leading-6 text-[#a9c61a]">
-                <span>wap.instagram</span>
-                <span>2002</span>
-            </div>
+            <div className="bg-[#1f2a08] px-1.5 text-[20px] leading-6 text-[#a9c61a]">wap.instagram</div>
             <div className="border-2 border-t-0 border-[#1f2a08] p-2">
                 <div className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element -- satır içi 64×64 piksel resim */}

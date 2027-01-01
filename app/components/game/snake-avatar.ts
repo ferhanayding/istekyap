@@ -1,4 +1,4 @@
-// Grubun Instagram profil fotoğrafının 64×64, tek renk hâli (yılan oyunundaki 2002 usulü ekran için).
+// Grubun Instagram profil fotoğrafının 64×64, tek renk hâli (yılan oyunundaki eski telefon ekranı için).
 // Dosya olarak değil burada: yanınca ayrıca bir istek atılmasın.
 export const AVATAR =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEUfKggAAAAZIhbLAAAAAnRSTlP/AOW3MEoAAAHwSURBVHjaBcFLSFRhGIDh9//OP84RjRmxhbsZK29klCWCkeMUQa5SsF0FghC1aJFFdKHmFNRKykWtzUWrQqyN7Tpm0ZUMuoBlOoaIROYZjeZY0/l6HlQ1yqmqAGI8EFhTdwhQnbrv9Kui2ilnUBV0vdjheaDh5RaXlKLF4oTrJhRdVqfeiys6d9zuxKgwuqP5oA+WwTeBmwUT1cbyNM+eMiX39rmexumvUnKbts/zKU+Yqy9/dWQsRVC9paJuQBJCOHONjRkkOJ3kxL1sSP7QrV1XDHGzvtntb3c6HFncsND8O+PBbPiy4Tq+IxPszu4xfiTM36ysVWAusH8Lnm/Qs13LofEMj9/2/voXy8dkJvm64skDDxIXEyuRjsXk56aqhIlI2fbyRiMnL8Ttsfembd/H5DZ7VMZHt7b4Ecx+mRqMh3WyOGLGep/nn8q7R5PUFNLYb0t3/ILfdMlpXTF9bjZWbfncAIwg2SUUDnwXyBtfK1staJQ2d1ctIDWl8TlJoywBFlYf3hjvKkoSujMELwioPBxN001YVpbKLJuUYHhWrsNpSqagkwN0Elmj6x/IofGR4dICKpz3918t7QX1WYuGHBXSVP7BggY294OECm6JIkksZeJX0QeqtPWgKuBPBQ6gGhgSqkbBoCBAmAL+A4Jn2jzhXatsAAAAAElFTkSuQmCC";
