@@ -13,11 +13,12 @@ import WheelView from "./WheelView";
 import MatchView from "./MatchView";
 import TenView from "./TenView";
 import WordsView from "./WordsView";
+import SnakeView from "./SnakeView";
 import { PlayerName } from "./shared";
 
 // "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
-// soru, kim daha yakın, tam 10 saniye, İsim Şehir) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
+// soru, kim daha yakın, tam 10 saniye, İsim Şehir, yılan) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
 const ME_KEY = "istekyap:oyuncu";
 const DISMISS_KEY = "istekyap:oyun-sonra";
@@ -71,7 +72,7 @@ function nextMoment(round: GameRound, serverNow: number): number | null {
     // İsim Şehir: yazma bitince herkesin cevabı gelsin
     if (round.words) moments.push(Date.parse(round.words.closesAt) + 1_500);
     if (!match && !round.words) {
-        const grace = round.race ? SWIPE_GRACE_MS : round.ten ? ANSWER_GRACE_MS : 0;
+        const grace = round.race || round.snake ? SWIPE_GRACE_MS : round.ten ? ANSWER_GRACE_MS : 0;
         moments.push(Date.parse(round.endsAt) + (grace ? grace + RESULT_BUFFER_MS : 0) + 250);
     }
     return moments.filter((m) => m > serverNow).sort((a, b) => a - b)[0] ?? null;
@@ -279,6 +280,8 @@ export default function GameHub() {
                   ? t("Tam 10 saniye")
                   : k === "words"
                     ? t("İsim Şehir")
+                    : k === "snake"
+                    ? t("Yılan")
                     : round?.quiz?.majority ? t("Çoğunluk Ne Dedi?") : t("Soru");
 
     return (
@@ -412,6 +415,16 @@ export default function GameHub() {
                             me={joined}
                             offset={clock.offset}
                             onClock={onClock}
+                            onClose={closeRound}
+                        />
+                    )}
+                    {round.kind === "snake" && (
+                        <SnakeView
+                            key={round.id}
+                            round={round}
+                            players={session.players}
+                            me={joined}
+                            offset={clock.offset}
                             onClose={closeRound}
                         />
                     )}

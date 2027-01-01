@@ -1,4 +1,5 @@
 import type { PrizeSpin } from "./prizes";
+import type { SnakeEnd } from "./snake";
 // "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
 export const GAME_TITLE = "Kim Sarhoş Olmak İster?";
@@ -49,7 +50,7 @@ export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
 /** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
-export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words"] as const;
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words", "snake"] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
 
 export type GamePlayer = { id: string; name: string; color: string };
@@ -81,7 +82,12 @@ export type GameRound = {
         top?: GuessResult[];
         worst?: GuessResult;
     };
+    /** Yılan: yananlar, puana göre sıralı (oyun sürerken de gelir) */
+    snake?: { board: SnakeResult[] };
 };
+
+/** ms: kaç saniye hayatta kaldı, end: neden bitti */
+export type SnakeResult = { id: string; points: number; ms: number; end: SnakeEnd };
 
 /** İsim Şehir. Yazılanlar ve puanlar sadece tur bitince herkese gider. */
 export type WordsRound = {

@@ -14,6 +14,7 @@ const KINDS: Record<string, string> = {
     majority: "🗳️ Çoğunluk Ne Dedi?",
     closest: "📏 Kim daha yakın",
     words: "✍️ İsim Şehir",
+    snake: "🐍 Yılan",
     tug: "💪 Halat çekme",
 };
 const kindName = (kind: string) => KINDS[kind] ?? kind;

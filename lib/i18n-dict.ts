@@ -465,6 +465,33 @@ export const DICT = {
     "Basmadın.": { en: "You didn't press.", az: "Basmadın." },
     "{n} kişi bastı": { en: ["{n} pressed", "{n} pressed"], az: "{n} nəfər basdı" },
     "En uçuk zaman": { en: "Wildest time", az: "Ən uçuq vaxt" },
+    // Yılan
+    Yılan: { en: "Snake", az: "İlan" },
+    "2 yukarı, 8 aşağı": { en: "2 up, 8 down", az: "2 yuxarı, 8 aşağı" },
+    "4 sol, 6 sağ": { en: "4 left, 6 right", az: "4 sol, 6 sağ" },
+    "Bombayı yiyen yanar!": { en: "Eat a bomb, you're out!", az: "Bombanı yeyən yanır!" },
+    Yukarı: { en: "Up", az: "Yuxarı" },
+    Aşağı: { en: "Down", az: "Aşağı" },
+    Sol: { en: "Left", az: "Sol" },
+    Sağ: { en: "Right", az: "Sağ" },
+    "YANDIN!": { en: "YOU'RE OUT!", az: "YANDIN!" },
+    "SÜRE BİTTİ!": { en: "TIME'S UP!", az: "VAXT BİTDİ!" },
+    "Duvara tosladın!": { en: "You hit the wall!", az: "Divara çırpıldın!" },
+    "Kendini ısırdın!": { en: "You bit yourself!", az: "Özünü dişlədin!" },
+    "Bombayı yedin!": { en: "You ate the bomb!", az: "Bombanı yedin!" },
+    "30 saniye dayandın!": { en: "You lasted 30 seconds!", az: "30 saniyə dözdün!" },
+    "Hiç tuşa basmadın.": { en: "You didn't press any key.", az: "Heç bir düyməyə basmadın." },
+    "Geç kaldın, bu turu izliyorsun.": { en: "Too late, you're watching.", az: "Gecikdin, bu turu izləyirsən." },
+    "{n} kişi yandı, oyun sürüyor…": {
+        en: ["{n} player out, still playing…", "{n} players out, still playing…"],
+        az: "{n} nəfər yandı, oyun davam edir…",
+    },
+    "Müzisyen/Grup": { en: "Musician/Band", az: "Musiqiçi/Qrup" },
+    "Önce EĞLENELİM, 5 dk sonra müzik yaparız": {
+        en: "FUN first, music in 5 minutes",
+        az: "Əvvəl ƏYLƏNƏK, 5 dəq sonra musiqi edərik",
+    },
+    "TAKİP ET": { en: "FOLLOW", az: "İZLƏ" },
     // Oyun: sunucudan gelen mesajlar
     "Şu an açık oyun yok.": { en: "There's no open game right now.", az: "Hazırda açıq oyun yoxdur." },
     "Bu isim alınmış, başka bir isim yaz.": {

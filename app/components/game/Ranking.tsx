@@ -23,6 +23,13 @@ function rankingOf(round: GameRound, t: T): Row[] {
                 : `${p.taps} / ${goal}`,
         }));
     }
+    if (round.snake) {
+        return round.snake.board.map((x) => ({
+            id: x.id,
+            value: t("{n} puan", { n: x.points }),
+            note: secs(x.ms),
+        }));
+    }
     if (round.ten) {
         return (round.ten.top ?? []).map((x) => ({
             id: x.id,

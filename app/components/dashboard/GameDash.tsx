@@ -38,6 +38,7 @@ const KIND_LABEL: Record<GameKind, string> = {
     closest: "📏 Kim daha yakın",
     ten: "⏱️ Tam 10 saniye",
     words: "✍️ İsim Şehir",
+    snake: "🐍 Yılan",
 };
 
 // Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
@@ -57,6 +58,12 @@ const MOVE_GAMES: GameCard[] = [
         emoji: "⏱️",
         name: "Tam 10 saniye",
         about: "Sayaç 5 saniye sonra gizlenir. DUR'a tam 10. saniyeye en yakın basan kazanır.",
+    },
+    {
+        id: "snake",
+        emoji: "🐍",
+        name: "Yılan",
+        about: "Herkesin ekranına eski tuşlu telefon gelir, 2-4-6-8 ile yılanını yönetir. Duvara, kendine ya da bombaya çarpan yanar. En çok puan kazanır, en fazla 30 saniye.",
     },
     {
         id: "wheel",
@@ -502,6 +509,21 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                             {name(byId.get(x.id))}
                                             <span className="ml-auto tabular-nums text-muted">
                                                 {(x.guess / 1000).toFixed(2).replace(".", ",")} sn
+                                            </span>
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
+
+                            {round.snake && (
+                                <div className="mt-2 text-xs">
+                                    <p className="text-muted">{round.snake.board.length} kişi yandı</p>
+                                    {running && round.snake.board.slice(0, 3).map((x, i) => (
+                                        <p key={x.id} className="mt-0.5 flex items-center gap-2">
+                                            <span>{["🥇", "🥈", "🥉"][i]}</span>
+                                            {name(byId.get(x.id))}
+                                            <span className="ml-auto tabular-nums text-muted">
+                                                {x.points} puan · {secs(x.ms)}
                                             </span>
                                         </p>
                                     ))}

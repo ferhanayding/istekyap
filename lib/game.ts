@@ -12,6 +12,7 @@ import { instaQuestions, type InstaCategory } from "@/lib/game-insta";
 import { WORD_LETTERS, judge, needsLookup, wordKey, type Verdict, type WordRow } from "@/lib/game-words";
 import { lookupTdk } from "@/lib/tdk";
 import { SHOW_BAND, hasBandName } from "@/lib/brand";
+import { SNAKE_COUNTDOWN_MS, SNAKE_END, SNAKE_MAX_MS, replaySnake, snakeSeed, type SnakeEnd } from "@/lib/snake";
 import {
     COUNTDOWN_MS,
     SWIPE_GRACE_MS,
@@ -51,6 +52,7 @@ import {
     type GameState,
     type GuessResult,
     type MyPlayer,
+    type SnakeResult,
     type WordCategory,
     type WordReview,
     type Words,
@@ -291,7 +293,7 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
 // oyunlar bozulmasın. Maçta oyuncu başına soru sayısı kadar satır olur.
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
     const cols = "device_id, player_id, score, choice, answered_at, finished_at";
-    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" ? ", guess" : kind === "words" ? ", words" : "";
+    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" || kind === "snake" ? ", guess" : kind === "words" ? ", words" : "";
     // 150 oyuncu × 10 soru tek bir PostgREST sayfasına sığmayabilir.
     const entries: EntryRow[] = [];
     const page = isMatch(kind) ? 900 : GAME_MAX_PLAYERS + 10;
@@ -320,6 +322,18 @@ function rankGuesses(value: number, start: number, entries: EntryRow[]): GuessRe
             ms: Math.max(0, ms(e.answered_at!) - start),
         }))
         .sort((a, b) => a.diff - b.diff || a.ms - b.ms);
+}
+
+// Yılan: score puan, guess yandığı an (ms), choice neden bittiği. Önce puan, eşitlikte daha uzun
+// hayatta kalan. Hiç tuşa basmayan sıralamaya girmez.
+function snakeBoard(entries: EntryRow[]): SnakeResult[] {
+    return entries
+        .filter((e) => e.answered_at && e.choice !== SNAKE_END.dokunmadi)
+        .sort(
+            (a, b) =>
+                b.score - a.score || (b.guess ?? 0) - (a.guess ?? 0) || ms(a.answered_at!) - ms(b.answered_at!)
+        )
+        .map((e) => ({ id: e.player_id, points: e.score, ms: e.guess ?? 0, end: (e.choice ?? 0) as SnakeEnd }));
 }
 
 // Beraberlikte en çok oy alan tüm şıklar puan getirir. Boş turda kazanan yok.
@@ -362,7 +376,7 @@ function matchBoard(row: RoundRow, entries: EntryRow[], closed: number): Standin
 }
 
 // Kazanan: yarışta ilk bitiren (kimse bitiremediyse en çok koşan), maçta en çok puan (eşitlikte
-// averaj), tam 10 saniyede 10'a en yakın, çarkta baştan çekilen
+// averaj), tam 10 saniyede 10'a en yakın, yılanda en çok puan, çarkta baştan çekilen
 function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
     const d = round.data;
     if (round.kind === "wheel") return d.order?.[d.winnerIndex ?? -1] ?? null;
@@ -373,17 +387,18 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
         return best && best.taps > 0 ? best.id : null;
     }
     if (round.kind === "ten") return rankGuesses(d.value ?? 0, ms(round.starts_at), entries)[0]?.id ?? null;
-    const best = matchBoard(round, entries, d.steps?.length ?? 0)[0];
+    const best = round.kind === "snake" ? snakeBoard(entries)[0] : matchBoard(round, entries, d.steps?.length ?? 0)[0];
     return best && best.points > 0 ? best.id : null;
 }
 
-// Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir
+// Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir.
+// announce: süreyi bekleme (İsim Şehir'in sonucu açıklandı, yılanda herkes yandı)
 async function settle(round: RoundRow, announce = false): Promise<RoundRow | null> {
     if (round.status !== "running") return round;
     // İsim Şehir kendiliğinden bitmez, grubun düğmesini bekler
     if (round.kind === "words" && !announce) return round;
     const now = await gameNow();
-    const grace = round.kind === "race" ? SWIPE_GRACE_MS
+    const grace = round.kind === "race" || round.kind === "snake" ? SWIPE_GRACE_MS
         : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
     if (!announce && now <= ms(round.ends_at) + grace + (grace ? RESULT_BUFFER_MS : 0)) return round;
     const entries = round.kind === "wheel" ? [] : await entriesOf(round.id, round.kind);
@@ -703,6 +718,7 @@ function toRound(
             if (ranked.length > 3) round.ten.worst = ranked[ranked.length - 1];
         }
     }
+    if (row.kind === "snake") round.snake = { board: snakeBoard(entries) };
     if (row.kind === "wheel") {
         round.wheel = { order: d.order ?? [], winnerIndex: d.winnerIndex ?? 0, turns: d.turns ?? 5 };
     }
@@ -713,7 +729,7 @@ function toRound(
 async function readGame() {
     const r = await rows(true);
     if (!r.session) return { session: null, round: null, prizeOn: r.prizeOn, players: [], entries: [], now: 0 };
-    const round = r.round ? await settle(r.round) : null;
+    let round = r.round ? await settle(r.round) : null;
     // Cevaplar okunmadan önceki an: kapanan soruların sonucu bu ana göre hesaplanır, geç gelen
     // cevaplar eksik kalmış bir sıralama gösterilmez
     const now = await gameNow();
@@ -721,6 +737,11 @@ async function readGame() {
         playersOf(r.session.id),
         round && round.kind !== "wheel" ? entriesOf(round.id, round.kind) : Promise.resolve([] as EntryRow[]),
     ]);
+    // Yılan: herkes yandıysa 30 saniye beklenmez
+    if (round?.kind === "snake" && round.status === "running" && players.length > 0) {
+        const sent = new Set(entries.map((e) => e.player_id));
+        if (players.every((p) => sent.has(p.player_id))) round = await settle(round, true);
+    }
     return { session: r.session, round, prizeOn: r.prizeOn, players, entries, now };
 }
 
@@ -885,6 +906,11 @@ export async function startRound(kind: GameKind, count = 1, insta?: InstaCategor
         data = { value: TEN_TARGET_MS };
         startsAt = now + COUNTDOWN_MS;
         endsAt = startsAt + TEN_MAX_MS;
+    } else if (kind === "snake") {
+        // Yemler ve bombalar turun kimliğinden üretilir (lib/snake.ts): saklanacak bir şey yok
+        data = {};
+        startsAt = now + SNAKE_COUNTDOWN_MS;
+        endsAt = startsAt + SNAKE_MAX_MS;
     } else {
         const order = shuffle(players.map((p) => p.player_id));
         data = {
@@ -1144,13 +1170,13 @@ export async function tapRace(deviceId: string, roundId: string, taps: number) {
     return { taps: credited };
 }
 
-// Soru, kim daha yakın ve tam 10 saniye: ilk cevap geçerli. Maçta her soruya bir cevap; cevap o
+// Soru, kim daha yakın, tam 10 saniye ve yılan: ilk cevap geçerli. Maçta her soruya bir cevap; cevap o
 // sorunun süresi içinde gelmeli. Süre sabit: cevap başına iki ayrı sayım sorgusu yapılmaz.
 async function submitAnswer(
     deviceId: string,
     roundId: string,
-    kind: "quiz" | "closest" | "ten",
-    answer: { choice: number } | { guess: number },
+    kind: "quiz" | "closest" | "ten" | "snake",
+    answer: { choice: number } | { guess: number } | { score: number; guess: number; choice: SnakeEnd },
     step = 0
 ) {
     const { session, round } = await rows();
@@ -1171,11 +1197,13 @@ async function submitAnswer(
         closes = stepCloses(start, step, answerMsOf(round));
     }
     if (now < opens) throw new GameError("Soru daha başlamadı.");
-    if (now > closes + ANSWER_GRACE_MS) throw new GameError("Bu soru bitti.");
+    // Yılanda sona kalanların hepsi aynı anda gönderir: yarış gibi daha geniş pay
+    if (now > closes + (kind === "snake" ? SWIPE_GRACE_MS : ANSWER_GRACE_MS)) throw new GameError("Bu soru bitti.");
     // Tam 10 saniye: telefon basılan anı kendi ölçer (internet gecikmesi sonucu bozmasın).
     // Henüz geçmemiş bir an iddia edilemez (saat farkı için 1,5 sn pay).
-    if (kind === "ten" && "guess" in answer) {
-        if (answer.guess < 0 || answer.guess > Math.min(now - start + 1500, TEN_MAX_MS)) {
+    if ((kind === "ten" || kind === "snake") && "guess" in answer) {
+        const longest = kind === "ten" ? TEN_MAX_MS : SNAKE_MAX_MS;
+        if (answer.guess < 0 || answer.guess > Math.min(now - start + 1500, longest)) {
             throw new GameError("Geçersiz istek.");
         }
     }
@@ -1211,3 +1239,13 @@ export const answerGuess = (deviceId: string, roundId: string, step: number, gue
 
 export const answerTen = (deviceId: string, roundId: string, elapsedMs: number) =>
     submitAnswer(deviceId, roundId, "ten", { guess: Math.round(elapsedMs) });
+
+// Yılan: telefon sadece bastığı tuşları yollar, oyun burada baştan oynatılır. Puanı sunucu bulur.
+export async function submitSnake(deviceId: string, roundId: string, moves: number[]): Promise<void> {
+    const s = replaySnake(snakeSeed(roundId), moves);
+    await submitAnswer(deviceId, roundId, "snake", {
+        score: s.score,
+        guess: s.ms,
+        choice: moves.length ? (s.end ?? SNAKE_END.sure) : SNAKE_END.dokunmadi,
+    });
+}

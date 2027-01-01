@@ -2,6 +2,7 @@ import "server-only";
 import { allRows } from "@/lib/all-rows";
 import { isGameTableMissing } from "@/lib/game";
 import { recordItems, type PrizeRecord } from "@/lib/prizes";
+import { SNAKE_END } from "@/lib/snake";
 import type { GameStat, GameStats } from "@/lib/stats-types";
 
 // Oyunların istatistiği: ayrı bir kayıt tutulmaz, oyun tablolarından (supabase/oyunlar.sql) hesaplanır.
@@ -27,6 +28,7 @@ type EntryRow = {
     device_id: string;
     player_id: string;
     score: number;
+    choice: number | null;
     guess: number | null;
     finished_at: string | null;
 };
@@ -49,7 +51,7 @@ export async function readGameRows(): Promise<GameRows | null> {
             allRows<SessionRow>("game_sessions", "id, created_at", ["id"]),
             allRows<PlayerRow>("game_players", "session_id, device_id, player_id, name, joined_at", ["session_id", "device_id"]),
             readRounds(),
-            allRows<EntryRow>("game_entries", "round_id, device_id, player_id, score, guess, finished_at", ["round_id", "device_id", "step"]),
+            allRows<EntryRow>("game_entries", "round_id, device_id, player_id, score, choice, guess, finished_at", ["round_id", "device_id", "step"]),
         ]);
         return { sessions, players, rounds, entries };
     } catch (e) {
@@ -90,13 +92,15 @@ export function gameStats(rows: GameRows, inRange: (iso: string) => boolean): Ga
     for (const r of rows.rounds) {
         if (!sessions.has(r.session_id)) continue;
         const entries = entriesOf.get(r.id) ?? [];
-        // Yarışta herkesin satırı baştan açılır: hiç kaydırmayan oynamamış sayılır. Çarkta satır yok,
-        // dönen isimler sayılır.
+        // Yarışta herkesin satırı baştan açılır: hiç kaydırmayan oynamamış sayılır, yılanda da hiç
+        // tuşa basmayan. Çarkta satır yok, dönen isimler sayılır.
         const movement = r.kind === "race" || r.kind === "tug";
+        const tookPart = (e: EntryRow) =>
+            r.kind === "snake" ? e.choice !== SNAKE_END.dokunmadi : !movement || e.score > 0;
         const devices =
             r.kind === "wheel"
                 ? (r.order ?? []).flatMap((id) => person.get(`${r.session_id}|${id}`)?.device_id ?? [])
-                : entries.filter((e) => !movement || e.score > 0).map((e) => e.device_id);
+                : entries.filter(tookPart).map((e) => e.device_id);
         const who = new Set(devices);
         if (!r.winner_player_id && (r.status !== "finished" || who.size === 0)) continue;
 
@@ -108,6 +112,7 @@ export function gameStats(rows: GameRows, inRange: (iso: string) => boolean): Ga
         let result: string | null = null;
         if (r.kind === "race" && best?.finished_at) result = seconds(Date.parse(best.finished_at) - Date.parse(r.starts_at));
         if (r.kind === "ten" && typeof best?.guess === "number") result = seconds(best.guess);
+        if (r.kind === "snake" && best) result = `${best.score} puan`;
 
         games.push({
             id: r.id,
