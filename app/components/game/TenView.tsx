@@ -44,7 +44,7 @@ async function postStop(round: string, ms: number): Promise<{ offset: number | n
     return { offset: typeof data?.now === "number" && Date.now() - t0 < 800 ? data.now - (t0 + Date.now()) / 2 : null };
 }
 
-// Tam 10 saniye: sayaç herkeste aynı anda başlar, 3 sn sonra gizlenir. Tam 10,00'da "DUR"a
+// Tam 10 saniye: sayaç herkeste aynı anda başlar, 5 sn sonra gizlenir. Tam 10,00'da "DUR"a
 // basmaya çalışırsın; 10 saniyeye en yakın basan kazanır (eşitlikte önce basan).
 export default function TenView({
     round,
@@ -125,11 +125,11 @@ export default function TenView({
                 {finished && <Ranking round={round} players={players} me={me} />}
                 {!finished && (
                     <p className="shrink-0 text-center text-sm text-muted">
-                        {t("Sayaç 3 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!")}
+                        {t("Sayaç 5 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!")}
                     </p>
                 )}
 
-                {/* Sayaç: ilk 3 saniye görünür */}
+                {/* Sayaç: ilk 5 saniye görünür */}
                 {!finished && (
                     <div className="mt-4 shrink-0 text-center" aria-live="off">
                         {counting ? (

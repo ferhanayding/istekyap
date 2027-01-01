@@ -56,7 +56,7 @@ const MOVE_GAMES: GameCard[] = [
         id: "ten",
         emoji: "⏱️",
         name: "Tam 10 saniye",
-        about: "Sayaç 3 saniye sonra gizlenir. DUR'a tam 10. saniyeye en yakın basan kazanır.",
+        about: "Sayaç 5 saniye sonra gizlenir. DUR'a tam 10. saniyeye en yakın basan kazanır.",
     },
     {
         id: "wheel",

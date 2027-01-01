@@ -449,9 +449,9 @@ export const DICT = {
     "averaj {s} sn": { en: "{s}s left in total", az: "qalan vaxt {s} san" },
     // Tam 10 saniye
     "Tam 10 saniye": { en: "Exactly 10 seconds", az: "Düz 10 saniyə" },
-    "Sayaç 3 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!": {
-        en: "The timer shows for 3 seconds, then count in your head. Hit STOP at exactly 10.00!",
-        az: "Sayğac 3 saniyə görünür, sonra ağlında say. Düz 10,00-da DAYAN düyməsinə bas!",
+    "Sayaç 5 saniye görünür, sonra kafandan say. Tam 10,00'da DUR'a bas!": {
+        en: "The timer shows for 5 seconds, then count in your head. Hit STOP at exactly 10.00!",
+        az: "Sayğac 5 saniyə görünür, sonra ağlında say. Düz 10,00-da DAYAN düyməsinə bas!",
     },
     "Sayaç gizlendi, kafandan say! 🤫": { en: "Timer hidden, count in your head! 🤫", az: "Sayğac gizləndi, ağlında say! 🤫" },
     "DUR!": { en: "STOP!", az: "DAYAN!" },

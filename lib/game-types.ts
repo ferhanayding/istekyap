@@ -35,7 +35,7 @@ export const MATCH_SIZES = [1, 3, 5, 10] as const;
 export const GUESS_POINTS = [3, 2, 1] as const;
 /** Tam 10 saniye: hedef, sayacın görünür kaldığı süre, basmak için en geç an */
 export const TEN_TARGET_MS = 10_000;
-export const TEN_VISIBLE_MS = 3_000;
+export const TEN_VISIBLE_MS = 5_000;
 export const TEN_MAX_MS = 20_000;
 /** İsim Şehir: yazma süresi, benzersiz ve aynı cevabın puanı */
 export const WORDS_WRITE_MS = 40_000;
