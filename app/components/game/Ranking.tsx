@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useT, type T } from "@/lib/i18n";
 import { rankRace, type GamePlayer, type GameRound } from "@/lib/game-types";
-import { PlayerRow, standingText } from "./shared";
+import { PlayerRow, millimetres, standingText } from "./shared";
 
 type Row = { id: string; value: ReactNode; note?: ReactNode };
 
@@ -28,6 +28,13 @@ function rankingOf(round: GameRound, t: T): Row[] {
             id: x.id,
             value: t("{n} puan", { n: x.points }),
             note: secs(x.ms),
+        }));
+    }
+    if (round.cake) {
+        return round.cake.board.map((x) => ({
+            id: x.id,
+            value: t("{n} kat", { n: x.floors }),
+            note: t("kayma {mm} mm", { mm: millimetres(x.slip) }),
         }));
     }
     if (round.ten) {

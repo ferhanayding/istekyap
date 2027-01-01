@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { VT323 } from "next/font/google";
-import { fetchTimed } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
 import { SHOW_BAND } from "@/lib/brand";
 import {
@@ -29,6 +28,7 @@ import type { GamePlayer, GameRound, MyPlayer } from "@/lib/game-types";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "../Instagram";
 import Ranking from "./Ranking";
 import { RoundShell, useServerNow } from "./shared";
+import { LATE_MS, readSaved, sendOnce, writeSaved } from "./solo";
 import { AVATAR } from "./snake-avatar";
 import { spritePath, type SpriteName } from "./snake-sprites";
 
@@ -41,26 +41,10 @@ const INK = "#1f2a08";
 const BURN_MS = 2_000;
 /** Geri sayımda kuralların kalktığı an: son saniyelerde herkes yılanını görsün */
 const RULES_UNTIL_MS = 2_000;
-/** Tur başladıktan bu kadar sonra ilk kez açan seyreder */
-const LATE_MS = 1_000;
 
-// ---- Basılan tuşlar telefonda saklanır: sayfa yenilense de aynı oyun kaldığı yerden sürer ----
 const movesKey = (round: string) => `istekyap:yilan:${round}`;
-function readMoves(round: string): number[] | null {
-    try {
-        const v: unknown = JSON.parse(sessionStorage.getItem(movesKey(round)) ?? "null");
-        return validMoves(v) ? v : null;
-    } catch {
-        return null;
-    }
-}
-function writeMoves(round: string, moves: number[]) {
-    try {
-        sessionStorage.setItem(movesKey(round), JSON.stringify(moves));
-    } catch {
-        // Saklanamazsa sadece yenileyince hatırlanmaz
-    }
-}
+const readMoves = (round: string) => readSaved(movesKey(round), validMoves);
+const writeMoves = (round: string, moves: number[]) => writeSaved(movesKey(round), moves);
 
 // Açılıştaki hâl: kayıtlı tuşlar; hiç kaydı yokken oyun çoktan başladıysa seyirci
 function openGame(round: GameRound, offset: number): { moves: number[]; late: boolean } {
@@ -247,29 +231,6 @@ function runGame(opts: {
     };
 }
 
-// Tuşları gönderir (bir kere yeter; internet takılırsa tekrar dener). Dönen: sunucunun saati
-async function sendMoves(round: string, moves: number[], stopped: () => boolean): Promise<void> {
-    for (let i = 0; i < 8 && !stopped(); i++) {
-        try {
-            const res = await fetchTimed(
-                "/api/game/snake",
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ round, moves }),
-                    keepalive: true,
-                },
-                5_000
-            );
-            // 4xx: tur bitti ya da zaten alındı, tekrar denemek boşuna
-            if (res.ok || (res.status < 500 && res.status !== 429)) return;
-        } catch {
-            // Aşağıda bekleyip tekrar dener
-        }
-        await new Promise((r) => setTimeout(r, 500 * (i + 1)));
-    }
-}
-
 const secs = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} sn`;
 
 function Sprite({ name, size }: { name: SpriteName; size: number }) {
@@ -337,7 +298,7 @@ export default function SnakeView({
     useEffect(() => {
         if (finished || (!result && !opened.late)) return;
         let stopped = false;
-        void sendMoves(round.id, result?.moves ?? [], () => stopped);
+        void sendOnce("/api/game/snake", { round: round.id, moves: result?.moves ?? [] }, () => stopped);
         return () => {
             stopped = true;
         };

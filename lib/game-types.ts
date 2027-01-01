@@ -1,4 +1,5 @@
 import type { PrizeSpin } from "./prizes";
+import type { CakeEnd } from "./cake";
 import type { SnakeEnd } from "./snake";
 // "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
@@ -50,8 +51,10 @@ export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
 /** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
-export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words", "snake"] as const;
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words", "snake", "cake"] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
+/** Telefonun içinde dönen oyunlar: herkes kendi başına oynar, sonunu bir kere gönderir */
+export const isSoloGame = (kind?: GameKind): kind is "snake" | "cake" => kind === "snake" || kind === "cake";
 
 export type GamePlayer = { id: string; name: string; color: string };
 
@@ -84,10 +87,14 @@ export type GameRound = {
     };
     /** Yılan: yananlar, puana göre sıralı (oyun sürerken de gelir) */
     snake?: { board: SnakeResult[] };
+    /** Pasta Kulesi: kulesi devrilenler, kat sayısına göre sıralı (oyun sürerken de gelir) */
+    cake?: { board: CakeResult[] };
 };
 
 /** ms: kaç saniye hayatta kaldı, end: neden bitti */
 export type SnakeResult = { id: string; points: number; ms: number; end: SnakeEnd };
+/** slip: katların toplam kayması (mm), eşit katta az olan önde */
+export type CakeResult = { id: string; floors: number; slip: number; end: CakeEnd };
 
 /** İsim Şehir. Yazılanlar ve puanlar sadece tur bitince herkese gider. */
 export type WordsRound = {
@@ -144,6 +151,8 @@ export type Standing = { id: string; points: number; spare: number; answered: nu
 
 export type Match = {
     majority?: boolean;
+    /** Matematik: işlemler büyük yazılır */
+    math?: boolean;
     /** Toplam soru sayısı ve soru başına süre */
     total: number;
     answerMs: number;

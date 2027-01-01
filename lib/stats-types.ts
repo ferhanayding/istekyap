@@ -18,7 +18,7 @@ export type SongStat = {
 /** Oynanmış bir oyun (kazananı belli ya da en az bir kişinin oynadığı) */
 export type GameStat = {
     id: string;
-    /** "race", "quiz"… Instagram ve çoğunluk soruları ayrı: "insta", "majority" */
+    /** "race", "quiz"… Instagram, çoğunluk ve matematik ayrı: "insta", "majority", "math" */
     kind: string;
     at: string;
     /** Gerçekten oynayan telefon sayısı */

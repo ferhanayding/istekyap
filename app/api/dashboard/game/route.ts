@@ -76,12 +76,12 @@ export async function POST(req: NextRequest) {
                 if (!GAME_KINDS.includes(body.kind)) {
                     return NextResponse.json({ error: "Geçersiz oyun." }, { status: 400 });
                 }
-                await startRound(
-                    body.kind,
-                    MATCH_SIZES.includes(body.count) ? body.count : 1,
-                    INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined,
-                    body.majority === true
-                );
+                await startRound(body.kind, {
+                    count: MATCH_SIZES.includes(body.count) ? body.count : 1,
+                    insta: INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined,
+                    majority: body.majority === true,
+                    math: body.math === true,
+                });
                 break;
             // İsim Şehir: kelimeye olur / olmaz, sonucu açıkla
             case "word":

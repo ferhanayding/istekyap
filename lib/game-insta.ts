@@ -12,6 +12,8 @@
 // Sayılar zamanla değişir: soru sadece birinciyle ikinci arasında en az %25 fark varsa sorulur,
 // böylece birkaç aylık kayma cevabı değiştirmez. Yeni ünlü eklemek için listeye bir satır ekle.
 
+import { answerSlots, placeAnswer, shuffle } from "./answer-slots";
+
 export type InstaCategory = "erkek" | "kadin" | "karisik";
 export const INSTA_CATEGORIES: InstaCategory[] = ["erkek", "kadin", "karisik"];
 export const INSTA_AS_OF = "Kasım 2026";
@@ -82,15 +84,6 @@ const OPTIONS = 2;
 const millions = (m: number) =>
     `${m.toLocaleString("tr-TR", { maximumFractionDigits: m >= 100 ? 0 : 1 })} milyon takipçi`;
 
-function shuffle<T>(list: T[]): T[] {
-    const a = [...list];
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}
-
 export type InstaQuestion = { question: string; options: string[]; answer: number; notes: string[] };
 
 /**
@@ -99,6 +92,7 @@ export type InstaQuestion = { question: string; options: string[]; answer: numbe
  */
 export function instaQuestions(category: InstaCategory, n: number): InstaQuestion[] {
     const pool = category === "karisik" ? CELEBS : CELEBS.filter((c) => c.group === category);
+    const slots = answerSlots(n, OPTIONS);
     const usedAnswers = new Set<string>();
     const seen = new Set<string>();
     const out: InstaQuestion[] = [];
@@ -113,11 +107,13 @@ export function instaQuestions(category: InstaCategory, n: number): InstaQuestio
         if (usedAnswers.has(sorted[0].name)) continue;
         usedAnswers.add(sorted[0].name);
         pick.forEach((c) => seen.add(c.name));
+        const answer = slots[out.length];
+        const placed = placeAnswer(sorted[0], sorted.slice(1), answer);
         out.push({
             question: "Instagram'da kimin takipçisi daha çok?",
-            options: pick.map((c) => c.name),
-            answer: pick.indexOf(sorted[0]),
-            notes: pick.map((c) => millions(c.m)),
+            options: placed.map((c) => c.name),
+            answer,
+            notes: placed.map((c) => millions(c.m)),
         });
     }
     return out;

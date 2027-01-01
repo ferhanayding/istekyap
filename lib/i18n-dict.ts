@@ -492,6 +492,33 @@ export const DICT = {
         az: "Əvvəl ƏYLƏNƏK, 5 dəq sonra musiqi edərik",
     },
     "TAKİP ET": { en: "FOLLOW", az: "İZLƏ" },
+    // Matematik
+    Matematik: { en: "Maths", az: "Riyaziyyat" },
+    // Pasta Kulesi
+    "Pasta Kulesi": { en: "Cake Tower", az: "Tort Qülləsi" },
+    BIRAK: { en: "DROP", az: "BURAX" },
+    "Pasta tam ortaya gelince BIRAK'a bas": {
+        en: "Press DROP when the cake is right on top",
+        az: "Tort tam ortaya gələndə BURAX-a bas",
+    },
+    "Taşan kısım kesilir, pasta gittikçe daralır": {
+        en: "What sticks out is cut off, so it keeps getting narrower",
+        az: "Kənara çıxan hissə kəsilir, tort getdikcə daralır",
+    },
+    "En çok kat kazanır, eşitlikte en düzgün dizen": {
+        en: "Most floors wins, a tie goes to the straightest tower",
+        az: "Ən çox mərtəbə qazanır, bərabərlikdə ən düz düzən",
+    },
+    "Tam isabet!": { en: "Perfect!", az: "Tam üstünə!" },
+    "{mm} mm kaydı": { en: "{mm} mm off", az: "{mm} mm sürüşdü" },
+    "{n} kat": { en: ["{n} floor", "{n} floors"], az: "{n} mərtəbə" },
+    "kayma {mm} mm": { en: "{mm} mm off", az: "sürüşmə {mm} mm" },
+    "DEVRİLDİ!": { en: "IT FELL!", az: "AŞDI!" },
+    "Hiç bırakmadın.": { en: "You never dropped one.", az: "Heç buraxmadın." },
+    "{n} kişi bitirdi, oyun sürüyor…": {
+        en: ["{n} player done, still playing…", "{n} players done, still playing…"],
+        az: "{n} nəfər bitirdi, oyun davam edir…",
+    },
     // Oyun: sunucudan gelen mesajlar
     "Şu an açık oyun yok.": { en: "There's no open game right now.", az: "Hazırda açıq oyun yoxdur." },
     "Bu isim alınmış, başka bir isim yaz.": {

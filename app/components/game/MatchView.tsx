@@ -166,7 +166,7 @@ export default function MatchView({
         />
     );
 
-    const title = majority ? t("Çoğunluk Ne Dedi?") : kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
+    const title = majority ? t("Çoğunluk Ne Dedi?") : match.math ? t("Matematik") : kind === "quiz" ? t("Soru") : t("Kim daha yakın?");
     const nextIn = Math.max(0, Math.ceil((stepOpens(startsAt, index + 1, match.answerMs) - now) / 1000));
 
     return (
@@ -217,7 +217,13 @@ export default function MatchView({
                                 />
                             </div>
                         )}
-                        <p className="mt-3 text-xl font-extrabold leading-snug [overflow-wrap:anywhere]">{step.question}</p>
+                        <p
+                            className={`font-extrabold [overflow-wrap:anywhere] ${
+                                match.math ? "my-5 text-center text-4xl tabular-nums" : "mt-3 text-xl leading-snug"
+                            }`}
+                        >
+                            {step.question}
+                        </p>
 
                         {/* Soru: şıklar */}
                         {kind === "quiz" && (
@@ -250,7 +256,7 @@ export default function MatchView({
                                                 >
                                                     {correct ? <Check size={16} strokeWidth={3} /> : LETTERS[i]}
                                                 </span>
-                                                <span className="min-w-0 flex-1 text-base font-bold">
+                                                <span className={`min-w-0 flex-1 ${match.math ? "text-2xl font-extrabold leading-8 tabular-nums" : "text-base font-bold"}`}>
                                                     {o}
                                                     {revealed && step.notes?.[i] && (
                                                         <span className="block text-xs font-bold opacity-75">{step.notes[i]}</span>

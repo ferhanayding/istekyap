@@ -21,6 +21,9 @@ export function useServerNow(offset: number, everyMs = 100): number {
     return now;
 }
 
+/** Pasta Kulesi'nde toplam kayma: "84,2" */
+export const millimetres = (slip: number) => slip.toFixed(1).replace(".", ",");
+
 // Bu telefonun sahibi her ekranda sitenin yeşiliyle görünür (kimseye yeşil verilmez: lib/game.ts)
 export const ME_COLOR = "var(--color-accent)";
 

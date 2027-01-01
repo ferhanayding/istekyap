@@ -2,6 +2,7 @@ import "server-only";
 import { allRows } from "@/lib/all-rows";
 import { isGameTableMissing } from "@/lib/game";
 import { recordItems, type PrizeRecord } from "@/lib/prizes";
+import { CAKE_END } from "@/lib/cake";
 import { SNAKE_END } from "@/lib/snake";
 import type { GameStat, GameStats } from "@/lib/stats-types";
 
@@ -65,6 +66,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} sn`
 function kindOf(r: RoundRow) {
     if (r.kind !== "quiz") return r.kind;
     if (r.firstQuestion === -1) return "insta";
+    if (r.firstQuestion === -2) return "math";
     return r.majority ? "majority" : "quiz";
 }
 
@@ -93,10 +95,14 @@ export function gameStats(rows: GameRows, inRange: (iso: string) => boolean): Ga
         if (!sessions.has(r.session_id)) continue;
         const entries = entriesOf.get(r.id) ?? [];
         // Yarışta herkesin satırı baştan açılır: hiç kaydırmayan oynamamış sayılır, yılanda da hiç
-        // tuşa basmayan. Çarkta satır yok, dönen isimler sayılır.
+        // tuşa basmayan, pastada hiç bırakmayan. Çarkta satır yok, dönen isimler sayılır.
         const movement = r.kind === "race" || r.kind === "tug";
         const tookPart = (e: EntryRow) =>
-            r.kind === "snake" ? e.choice !== SNAKE_END.dokunmadi : !movement || e.score > 0;
+            r.kind === "snake"
+                ? e.choice !== SNAKE_END.dokunmadi
+                : r.kind === "cake"
+                  ? e.choice !== CAKE_END.dokunmadi
+                  : !movement || e.score > 0;
         const devices =
             r.kind === "wheel"
                 ? (r.order ?? []).flatMap((id) => person.get(`${r.session_id}|${id}`)?.device_id ?? [])
@@ -113,6 +119,7 @@ export function gameStats(rows: GameRows, inRange: (iso: string) => boolean): Ga
         if (r.kind === "race" && best?.finished_at) result = seconds(Date.parse(best.finished_at) - Date.parse(r.starts_at));
         if (r.kind === "ten" && typeof best?.guess === "number") result = seconds(best.guess);
         if (r.kind === "snake" && best) result = `${best.score} puan`;
+        if (r.kind === "cake" && best) result = `${best.score} kat`;
 
         games.push({
             id: r.id,
