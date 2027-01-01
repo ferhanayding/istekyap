@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Trophy, Vote, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { POLL_RESULT_MS, pollWinner, type Poll } from "@/lib/poll-types";
@@ -121,11 +121,6 @@ export default function PollCard() {
         <section className="relative z-10 px-5 py-2" aria-label={t("Sıradaki şarkı oylaması")}>
             <div className="border-y-2 border-accent py-3">
                 <div className="flex items-center gap-2">
-                    {closed ? (
-                        <Trophy size={19} className="shrink-0 text-accent" />
-                    ) : (
-                        <Vote size={19} className="shrink-0 text-accent" />
-                    )}
                     <h2 className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold leading-tight text-ink">
                         {closed ? t("Oylama bitti") : t("Sıradaki şarkıyı siz seçin")}
                     </h2>
@@ -205,7 +200,6 @@ export default function PollCard() {
                                     </span>
                                     {picked && (
                                         <span className="relative flex shrink-0 items-center gap-1 text-xs font-extrabold text-accent">
-                                            <Check size={14} strokeWidth={3} />
                                             {t("Oyun")}
                                         </span>
                                     )}

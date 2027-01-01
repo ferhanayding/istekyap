@@ -3,30 +3,10 @@
 import { useRouter } from "next/navigation";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-    BarChart3,
-    Check,
-    CheckCheck,
-    Gamepad2,
-    ListMusic,
-    LogOut,
-    MessageCircleHeart,
-    MessageSquareText,
-    Music2,
-    Play,
-    RefreshCw,
-    SlidersHorizontal,
-    Square,
-    Trash2,
-    Undo2,
-    Volume2,
-    VolumeX,
-    X,
-} from "lucide-react";
+import { LogOut, RefreshCw, Undo2, Volume2, VolumeX } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { useDashboardSystem } from "@/lib/use-dashboard-system";
 import { useLive } from "@/lib/live-client";
-import EqBars from "../EqBars";
 import { ToastProvider, useToast } from "../Toast";
 import LoadingTracks from "../LoadingTracks";
 import CommentsPanel from "./CommentsPanel";
@@ -88,13 +68,13 @@ const TABS: { key: Tab; label: string }[] = [
     { key: "rejected", label: "Reddedilen" },
 ];
 
-const MAIN_TABS: { key: Main; label: string; Icon: typeof ListMusic }[] = [
-    { key: "requests", label: "İstekler", Icon: ListMusic },
-    { key: "playlist", label: "Playlist", Icon: Music2 },
-    { key: "games", label: "Oyunlar", Icon: Gamepad2 },
-    { key: "stats", label: "İstatistik", Icon: BarChart3 },
-    { key: "comments", label: "Yorumlar", Icon: MessageSquareText },
-    { key: "system", label: "Sistem", Icon: SlidersHorizontal },
+const MAIN_TABS: { key: Main; label: string }[] = [
+    { key: "requests", label: "İstekler" },
+    { key: "playlist", label: "Playlist" },
+    { key: "games", label: "Oyunlar" },
+    { key: "stats", label: "İstatistik" },
+    { key: "comments", label: "Yorumlar" },
+    { key: "system", label: "Sistem" },
 ];
 
 const EMPTY: Record<Tab, string> = {
@@ -145,14 +125,11 @@ function DashPlayer({
                         className="size-10 shrink-0 rounded-[4px] object-cover"
                     />
                 ) : (
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-[4px] bg-line">
-                        <Music2 size={18} />
-                    </div>
+                    <div className="size-10 shrink-0 rounded-[4px] bg-line" />
                 )}
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink">{name}</p>
                     <p className="flex items-center gap-1.5 truncate text-xs text-muted">
-                        <EqBars className="shrink-0" />
                         <span className="shrink-0 font-bold text-accent">Çalıyor</span>
                         {artists && <span className="truncate">· {artists}</span>}
                     </p>
@@ -165,7 +142,6 @@ function DashPlayer({
                     aria-label="Durdur"
                     className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-danger/15 px-3.5 text-xs font-extrabold text-danger transition active:scale-95 disabled:opacity-50"
                 >
-                    <Square size={12} fill="currentColor" />
                     Durdur
                 </button>
             </div>
@@ -656,7 +632,6 @@ function DashboardInner() {
                                                         <div className="mt-1 flex flex-wrap items-center gap-2">
                                                             {playing ? (
                                                                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-accent">
-                                                                    <EqBars />
                                                                     Çalıyor
                                                                 </span>
                                                             ) : (
@@ -711,10 +686,6 @@ function DashboardInner() {
                                                                 key={`${n.at}-${i}`}
                                                                 className="flex items-start gap-2 rounded-lg bg-accent/10 px-3 py-2 text-sm font-semibold leading-snug text-ink"
                                                             >
-                                                                <MessageCircleHeart
-                                                                    size={15}
-                                                                    className="mt-0.5 shrink-0 text-accent"
-                                                                />
                                                                 <span className="min-w-0 break-words">{n.text}</span>
                                                             </li>
                                                         ))}
@@ -730,7 +701,6 @@ function DashboardInner() {
                                                                 onClick={() => changeStatus(r.id, "approved")}
                                                                 className={`${btn} flex-1 bg-accent text-on-accent`}
                                                             >
-                                                                <Check size={15} />
                                                                 Onayla
                                                             </button>
                                                             <button
@@ -739,7 +709,6 @@ function DashboardInner() {
                                                                 onClick={() => changeStatus(r.id, "rejected")}
                                                                 className={`${btn} flex-1 bg-raised text-danger`}
                                                             >
-                                                                <X size={15} />
                                                                 Reddet
                                                             </button>
                                                         </>
@@ -761,11 +730,6 @@ function DashboardInner() {
                                                                     : "bg-accent text-on-accent"
                                                                     }`}
                                                             >
-                                                                {playing ? (
-                                                                    <Square size={13} fill="currentColor" />
-                                                                ) : (
-                                                                    <Play size={14} fill="currentColor" />
-                                                                )}
                                                                 {playing ? "Durdur" : "Çal"}
                                                             </button>
                                                             <button
@@ -774,7 +738,6 @@ function DashboardInner() {
                                                                 onClick={() => changeStatus(r.id, "played")}
                                                                 className={`${btn} flex-1 bg-raised text-ink`}
                                                             >
-                                                                <CheckCheck size={15} />
                                                                 Çalındı
                                                             </button>
                                                             <button
@@ -795,7 +758,6 @@ function DashboardInner() {
                                                                 onClick={() => changeStatus(r.id, "pending")}
                                                                 className={`${btn} flex-1 bg-raised text-ink`}
                                                             >
-                                                                <Undo2 size={15} />
                                                                 Bekleyene al
                                                             </button>
                                                             <button
@@ -804,7 +766,6 @@ function DashboardInner() {
                                                                 onClick={() => remove(r.id)}
                                                                 className={`${btn} bg-danger/15 text-danger`}
                                                             >
-                                                                <Trash2 size={15} />
                                                                 Sil
                                                             </button>
                                                         </>
@@ -832,10 +793,10 @@ function DashboardInner() {
             {/* Alt menü: sitedekiyle aynı tarz */}
             <nav
                 aria-label="Dashboard menüsü"
-                className="relative z-30 shrink-0 border-t border-line bg-page/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur"
+                className="relative z-30 shrink-0 border-t border-line bg-page px-1 pb-[env(safe-area-inset-bottom)]"
             >
                 <ul className="grid grid-cols-6" role="tablist">
-                    {MAIN_TABS.map(({ key, label, Icon }) => {
+                    {MAIN_TABS.map(({ key, label }) => {
                         const active = main === key;
                         return (
                             <li key={key}>
@@ -844,28 +805,16 @@ function DashboardInner() {
                                     role="tab"
                                     aria-selected={active}
                                     onClick={() => goTo(key)}
-                                    className="group flex w-full flex-col items-center gap-1 rounded-lg py-1"
+                                    className={`relative -mt-px flex h-[54px] w-full items-center justify-center border-t-[3px] transition-colors ${
+                                        active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
+                                    }`}
                                 >
-                                    <span
-                                        className={`relative flex h-8 w-14 items-center justify-center rounded-full transition ${active ? "bg-ink" : "group-hover:bg-raised"
-                                            }`}
-                                    >
-                                        <Icon
-                                            size={20}
-                                            className={active ? "text-page" : "text-muted"}
-                                        />
-                                        {key === "requests" && newIds.size > 0 && (
-                                            <span className="absolute -right-0.5 -top-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-xs font-bold leading-[18px] text-on-accent">
-                                                {newIds.size > 9 ? "9+" : newIds.size}
-                                            </span>
-                                        )}
-                                    </span>
-                                    <span
-                                        className={`text-[11px] font-bold sm:text-xs ${active ? "text-ink" : "text-muted"
-                                            }`}
-                                    >
-                                        {label}
-                                    </span>
+                                    <span className="font-display text-[16px] font-semibold leading-none min-[400px]:text-[18px]">{label}</span>
+                                    {key === "requests" && newIds.size > 0 && (
+                                        <span className="absolute right-0 top-0.5 min-w-[18px] rounded-md bg-accent px-1 text-center text-xs font-bold leading-[18px] text-on-accent">
+                                            {newIds.size > 9 ? "9+" : newIds.size}
+                                        </span>
+                                    )}
                                 </button>
                             </li>
                         );

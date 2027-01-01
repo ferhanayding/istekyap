@@ -27,7 +27,7 @@ const usedRead = sharedRead(() => Promise.all([usedQuestions("quiz"), usedQuesti
     staleMs: 10 * 60_000,
 });
 
-// Dashboard → Oyunlar → Kim Sarhoş Olmak İster?: durum (cevaplar dahil), sorulmamış soru sayıları
+// Dashboard → Oyunlar: durum (cevaplar dahil), sorulmamış soru sayıları
 export async function GET() {
     if (!(await requireUser())) {
         return NextResponse.json({ error: "Giriş gerekli." }, { status: 401 });

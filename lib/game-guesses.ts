@@ -39,7 +39,7 @@ export const GUESSES: GuessQuestion[] = [
     { q: "El tırnakları ayda kaç milimetre uzar?", a: 3.5, unit: "mm" },
     { q: "İnsanda kaç kromozom vardır?", a: 46, unit: "kromozom" },
     { q: "Yetişkin insan beyni kaç gram gelir?", a: 1400, unit: "gram" },
-    { q: "Bir insan günde ortalama kaç kez gaz çıkarır? 💨", a: 14, unit: "kez" },
+    { q: "Bir insan günde ortalama kaç kez gaz çıkarır?", a: 14, unit: "kez" },
     { q: "Tarihin en uzun insanı Robert Wadlow kaç santim boyundaydı?", a: 272, unit: "cm" },
     { q: "Kayıtlardaki en kısa yetişkin insan kaç santim boyundaydı?", a: 55, unit: "cm" },
     { q: "En uzun yaşayan insan (Jeanne Calment) kaç yaşına kadar yaşadı?", a: 122, unit: "yaş" },

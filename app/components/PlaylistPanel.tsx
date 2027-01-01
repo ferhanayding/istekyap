@@ -54,7 +54,7 @@ export default function PlaylistPanel({
     return (
         <>
             <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-[32px] font-extrabold leading-none">{tr("Repertuvar")}</h2>
+                <h2 className={`font-display font-extrabold leading-none ${system.nightOpen ? "text-[24px]" : "text-[32px]"}`}>{tr("Repertuvar")}</h2>
                 {savedCount > 0 ? (
                     <button
                         type="button"

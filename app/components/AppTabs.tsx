@@ -9,7 +9,6 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
-import { Bell, ChevronRight } from "lucide-react";
 import { useRequestFeed, type RequestItem } from "@/lib/use-request-feed";
 import { useSystem } from "@/lib/system-context";
 import { useMine, useMyRequestAlerts } from "@/lib/my-requests";
@@ -130,7 +129,6 @@ export default function AppTabs({
             toast.show(text, {
                 tone: "info",
                 duration: 5000,
-                icon: <Bell size={17} className="shrink-0 text-ink" />,
                 onClick: openRequests,
             });
 
@@ -184,7 +182,7 @@ export default function AppTabs({
                     {pinned}
                 </div>
                 {/* Kısa listede de bilet kayıp gidebilsin: sekme en az ekran boyu */}
-                <div className="min-h-[calc(100%-var(--sabit,0px))] px-5 pb-8 pt-3">
+                <div className={`min-h-[calc(100%-var(--sabit,0px))] px-5 pb-8 ${system.nightOpen ? "pt-0" : "pt-3"}`}>
                     {!system.loaded ? (
                         // Hangi sekmenin görüneceği belli değil: önce playlist görünüp sonra kaybolmasın
                         <LoadingTracks />
@@ -248,7 +246,6 @@ function LatestRequest({
                 <span className="block truncate font-mono text-[15px] font-medium">{songTitle(song.name)}</span>
             </span>
             <span className="max-w-[44%] text-right font-mono text-[13px] font-medium text-muted">{status}</span>
-            <ChevronRight size={16} aria-hidden className="shrink-0 text-muted" />
         </button>
     );
 }

@@ -1,8 +1,6 @@
 "use client";
 
-import { Music2 } from "lucide-react";
 import { LyricsButton } from "./LyricsSheet";
-import EqBars from "./EqBars";
 import { useT } from "@/lib/i18n";
 import { songTitle } from "@/lib/song-title";
 
@@ -40,14 +38,11 @@ export default function MiniPlayer({
                         className="size-10 shrink-0 object-cover"
                     />
                 ) : (
-                    <span className="flex size-10 shrink-0 items-center justify-center bg-line">
-                        <Music2 size={18} />
-                    </span>
+                    <span className="size-10 shrink-0 bg-line" />
                 )}
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] leading-snug text-ink">{songTitle(name)}</span>
                     <span className="flex items-center gap-2 text-xs text-muted">
-                        <EqBars className="shrink-0" />
                         <span className="shrink-0 text-accent">{t("Çalıyor")}</span>
                         <span className="truncate">{artists}</span>
                     </span>

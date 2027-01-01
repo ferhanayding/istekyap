@@ -37,13 +37,6 @@
   --font-sans: var(--yazi-metin), sans-serif;
 }
 
-/* Biletin koparma yeri: kesik çizginin iki ucunda yarım delik */
-.ticket-notch {
-  mask:
-    radial-gradient(circle 8px at calc(100% - 96px) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
-    radial-gradient(circle 8px at calc(100% - 96px) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
-}
-
 /* Site her yerde koyu: telefonda sayfa sonunda esneyince beyaz görünmesin */
 html {
   background: var(--color-page);
@@ -71,15 +64,6 @@ html {
   color: var(--color-on-accent);
 }
 
-@keyframes eq {
-  0%,
-  100% {
-    transform: scaleY(0.3);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
 @keyframes toast-in {
   from {
     opacity: 0;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Play, Search, Square, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Track } from "@/lib/spotify";
 import { lyricsUrl } from "@/lib/lyrics";
 import { useToast } from "../Toast";
@@ -90,7 +90,6 @@ export default function LyricsBar({
                 onSubmit={submit}
                 className="flex h-11 items-center gap-2 rounded-full border border-accent/60 bg-raised px-4 transition focus-within:border-accent"
             >
-                <Search size={17} className="shrink-0 text-muted" />
                 <input
                     value={query}
                     onChange={(e) => {
@@ -181,11 +180,6 @@ export default function LyricsBar({
                                                 : "bg-accent text-on-accent"
                                                 }`}
                                         >
-                                            {playing ? (
-                                                <Square size={11} fill="currentColor" />
-                                            ) : (
-                                                <Play size={12} fill="currentColor" />
-                                            )}
                                             {playing ? "Durdur" : "Çal"}
                                         </button>
 

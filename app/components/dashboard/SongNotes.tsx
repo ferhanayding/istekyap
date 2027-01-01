@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, Pencil, Plus, StickyNote, Trash2, X } from "lucide-react";
+import { Maximize2, Minimize2, Pencil, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { MAX_NOTE, songKey, type SongNote } from "@/lib/song-notes";
 import { useToast } from "../Toast";
 
@@ -261,9 +261,6 @@ function NoteEditor({
                 className="flex w-full max-w-[560px] flex-col gap-3 rounded-t-3xl border border-line bg-page p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
             >
                 <div className="flex items-center gap-3">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-                        <StickyNote size={18} />
-                    </span>
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-base font-extrabold text-ink">{song.name}</p>
                         <p className="truncate text-xs text-muted">{song.artists}</p>
@@ -387,7 +384,6 @@ export function NotePanel({ name, artists }: Song) {
                     aria-expanded={open}
                     className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
                 >
-                    <StickyNote size={15} className="shrink-0 text-accent" />
                     <span className="text-xs font-extrabold uppercase tracking-wider text-accent">
                         Not
                     </span>
@@ -396,11 +392,7 @@ export function NotePanel({ name, artists }: Song) {
                             {note.body.split("\n")[0]}
                         </span>
                     )}
-                    {open ? (
-                        <ChevronUp size={15} className="shrink-0 text-muted" />
-                    ) : (
-                        <ChevronDown size={15} className="shrink-0 text-muted" />
-                    )}
+                    <span className="ml-auto shrink-0 text-xs font-bold text-muted">{open ? "Kapat" : "Aç"}</span>
                 </button>
                 {open && (
                     <button

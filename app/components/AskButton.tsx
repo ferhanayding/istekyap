@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
 import { useSystem } from "@/lib/system-context";
 import { formatWait, useMine } from "@/lib/my-requests";
 import { useT } from "@/lib/i18n";
@@ -85,10 +84,7 @@ export default function AskButton({
                 ) : played ? (
                     t("Çalındı")
                 ) : join ? (
-                    <>
-                        <Plus size={13} strokeWidth={3} />
-                        {t("Ben de")}
-                    </>
+                    t("Ben de")
                 ) : (
                     t("İste")
                 )}

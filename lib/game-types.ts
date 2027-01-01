@@ -1,9 +1,8 @@
 import type { PrizeSpin } from "./prizes";
 import type { CakeEnd } from "./cake";
 import type { SnakeEnd } from "./snake";
-// "Kim Sarhoş Olmak İster?": sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
+// Bar oyunları: sunucu ve tarayıcının ortak kuralları, tipleri ve isim listesi
 
-export const GAME_TITLE = "Kim Sarhoş Olmak İster?";
 
 /** Bir oturuma en fazla bu kadar kişi katılabilir. Değişirse supabase/oyun-kontenjan.sql de değişmeli */
 export const GAME_MAX_PLAYERS = 60;

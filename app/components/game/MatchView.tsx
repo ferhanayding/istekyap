@@ -3,7 +3,6 @@
 import { fetchTimed } from "@/lib/use-poll";
 
 import { useState, type FormEvent } from "react";
-import { Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import {
     GUESS_POINTS,
@@ -154,7 +153,7 @@ export default function MatchView({
     const topRow = (x: GuessResult, i: number) => (
         <PlayerRow
             key={x.id}
-            lead={["🥇", "🥈", "🥉"][i]}
+            lead={`${i + 1}.`}
             player={byId.get(x.id)}
             mine={me?.id === x.id}
             value={kind === "closest" ? show(x.guess) : undefined}
@@ -254,7 +253,7 @@ export default function MatchView({
                                                         correct ? "bg-on-accent/15" : "bg-page/60"
                                                     }`}
                                                 >
-                                                    {correct ? <Check size={16} strokeWidth={3} /> : LETTERS[i]}
+                                                    {LETTERS[i]}
                                                 </span>
                                                 <span className={`min-w-0 flex-1 ${match.math ? "text-2xl font-extrabold leading-8 tabular-nums" : "text-base font-bold"}`}>
                                                     {o}

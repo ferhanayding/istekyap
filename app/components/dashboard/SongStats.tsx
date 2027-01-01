@@ -2,15 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../Toast";
-import {
-    Play,
-    RefreshCw,
-    Square,
-    ThumbsDown,
-    ThumbsUp,
-} from "lucide-react";
+import { Play, Square, ThumbsDown, ThumbsUp } from "lucide-react";
 import LoadingTracks from "../LoadingTracks";
-import EqBars from "../EqBars";
 import { addedInfo } from "@/lib/added";
 import { LyricsButton } from "../LyricsSheet";
 import { PollPickButton } from "./PollDash";
@@ -333,8 +326,7 @@ export default function SongStats({
                     disabled={refreshing}
                     className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-raised px-3 font-bold text-ink transition hover:bg-line active:scale-95 disabled:opacity-60"
                 >
-                    <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
-                    Spotify&apos;dan yenile
+                    {refreshing ? "Yenileniyor…" : "Spotify'dan yenile"}
                 </button>
             </div>
 
@@ -394,7 +386,7 @@ export default function SongStats({
                                             {s.name}
                                         </p>
                                         <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-muted">
-                                            {playing && <EqBars className="shrink-0" />}
+                                            
                                             {!playing && wasPlayed && (
                                                 <span className="shrink-0 rounded bg-raised px-1.5 text-xs font-extrabold uppercase text-ink">
                                                     Çalındı
@@ -419,10 +411,10 @@ export default function SongStats({
                                             <span
                                                 className={
                                                     net > 0
-                                                        ? "text-accent"
+                                                        ? "hidden whitespace-nowrap text-accent sm:inline"
                                                         : net < 0
-                                                            ? "text-danger"
-                                                            : "text-faint"
+                                                            ? "hidden whitespace-nowrap text-danger sm:inline"
+                                                            : "hidden whitespace-nowrap text-faint sm:inline"
                                                 }
                                             >
                                                 Net {net > 0 ? `+${net}` : net}

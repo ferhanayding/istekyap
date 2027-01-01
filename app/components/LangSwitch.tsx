@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Globe } from "lucide-react";
 import { LANGS, setLang, useT } from "@/lib/i18n";
 
 // "Yorum yap"ın yanında: TR / EN / AZ. Seçim telefonda hatırlanır.
@@ -38,7 +37,6 @@ export default function LangSwitch({ className }: { className: string }) {
                 aria-label={`${t("Dil seç")}: ${current.label}`}
                 className={className}
             >
-                <Globe size={14} className="text-muted" />
                 {current.short}
             </button>
 
@@ -65,11 +63,7 @@ export default function LangSwitch({ className }: { className: string }) {
                                     }`}
                                 >
                                     {l.label}
-                                    {active ? (
-                                        <Check size={15} strokeWidth={3} />
-                                    ) : (
-                                        <span className="text-xs text-faint">{l.short}</span>
-                                    )}
+                                    <span className="text-xs text-faint">{l.short}</span>
                                 </button>
                             </li>
                         );

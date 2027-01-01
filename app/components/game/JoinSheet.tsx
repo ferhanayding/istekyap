@@ -9,7 +9,7 @@ import { isBlockedComment } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
 import { hasLink } from "@/lib/visitor-types";
-import { GAME_TITLE, NAME_MAX, NAME_MIN, cleanName, randomName, type MyPlayer } from "@/lib/game-types";
+import { NAME_MAX, NAME_MIN, cleanName, randomName, type MyPlayer } from "@/lib/game-types";
 
 function nameProblem(name: string): MsgKey | null {
     if (name.length < NAME_MIN || name.length > NAME_MAX) return "İsim 2 ile 20 karakter arasında olmalı.";
@@ -121,17 +121,16 @@ export default function JoinSheet({
                     <X size={17} />
                 </button>
 
-                <p className="text-3xl" aria-hidden>{intro ? "👋" : "🍻"}</p>
-                <h2 id="oyun-baslik" className="mt-1 pr-10 text-xl font-extrabold tracking-tight">
-                    {intro ? t("Hoş geldin! Adın ne?") : GAME_TITLE}
+                <h2 id="oyun-baslik" className="pr-10 font-display text-[26px] font-extrabold leading-tight">
+                    {intro ? t("Hoş geldin! Adın ne?") : current ? t("İsmi değiştir") : t("Oyun başlıyor! Hemen katıl")}
                 </h2>
-                <p className="mt-1 text-sm text-muted">
-                    {intro
-                        ? t("Bir kere yaz, hatırlayalım. Oyun açılınca ismin hazır olsun.")
-                        : current
-                          ? t("İsmini değiştir, herkes bu isimle görecek.")
-                          : t("Oyun başlıyor! Hemen katıl 🎉")}
-                </p>
+                {(intro || current) && (
+                    <p className="mt-1 text-sm text-muted">
+                        {intro
+                            ? t("Bir kere yaz, hatırlayalım. Oyun açılınca ismin hazır olsun.")
+                            : t("İsmini değiştir, herkes bu isimle görecek.")}
+                    </p>
+                )}
                 {!intro && !current && players > 0 && (
                     <p className="mt-1 text-xs font-bold text-accent">{t("{n} kişi oyunda", { n: players })}</p>
                 )}

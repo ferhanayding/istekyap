@@ -10,13 +10,11 @@ import {
     useState,
     type ReactNode,
 } from "react";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { translateServer, useLang } from "@/lib/i18n";
 
 type Tone = "error" | "info" | "success";
 type Options = {
     tone?: Tone;
-    icon?: ReactNode;
     duration?: number;
     onClick?: () => void;
 };
@@ -24,7 +22,6 @@ type Item = {
     id: number;
     text: string;
     tone: Tone;
-    icon?: ReactNode;
     onClick?: () => void;
 };
 
@@ -45,19 +42,10 @@ const ToastContext = createContext<Api>({
 
 export const useToast = () => useContext(ToastContext);
 
-const STYLE: Record<Tone, { box: string; icon: ReactNode }> = {
-    error: {
-        box: "border-danger/40 bg-raised text-ink",
-        icon: <AlertCircle size={17} className="shrink-0 text-danger" />,
-    },
-    info: {
-        box: "border-line bg-raised text-ink",
-        icon: <Info size={17} className="shrink-0 text-muted" />,
-    },
-    success: {
-        box: "border-accent/40 bg-raised text-ink",
-        icon: <CheckCircle2 size={17} className="shrink-0 text-accent" />,
-    },
+const STYLE: Record<Tone, string> = {
+    error: "border-danger bg-raised text-danger",
+    info: "border-line bg-raised text-ink",
+    success: "border-accent bg-raised text-ink",
 };
 
 // fixed: sayfaya göre sabit (dashboard). Değilse en yakın "relative" kutuya göre (telefon çerçevesi)
@@ -90,7 +78,7 @@ export function ToastProvider({
 
     const show = useCallback(
         (text: string, opts: Options = {}) => {
-            const { tone = "info", icon, duration = 4000, onClick } = opts;
+            const { tone = "info", duration = 4000, onClick } = opts;
 
             // Aynı mesaj zaten ekrandaysa yenisini ekleme, süresini uzat
             const existing = list.current.find(
@@ -98,7 +86,7 @@ export function ToastProvider({
             );
             const id = existing ? existing.id : nextId.current++;
             if (!existing) {
-                list.current = [...list.current, { id, text, tone, icon, onClick }].slice(
+                list.current = [...list.current, { id, text, tone, onClick }].slice(
                     -3
                 );
             }
@@ -143,9 +131,8 @@ export function ToastProvider({
                             t.onClick?.();
                             dismiss(t.id);
                         }}
-                        className={`pointer-events-auto flex w-full animate-[toast-in_0.25s_ease-out] items-center gap-2.5 rounded-md border px-4 py-3 text-left text-[15px] font-bold shadow-lg motion-reduce:animate-none ${STYLE[t.tone].box}`}
+                        className={`pointer-events-auto flex w-full animate-[toast-in_0.25s_ease-out] items-center gap-2.5 rounded-md border px-4 py-3 text-left text-[15px] font-bold shadow-lg motion-reduce:animate-none ${STYLE[t.tone]}`}
                     >
-                        {t.icon ?? STYLE[t.tone].icon}
                         <span className="min-w-0 flex-1">{translateServer(lang, t.text)}</span>
                     </button>
                 ))}

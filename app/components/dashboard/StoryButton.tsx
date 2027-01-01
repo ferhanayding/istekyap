@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Image as ImageIcon, Share2, X } from "lucide-react";
+import { X } from "lucide-react";
 
 type Ready = { url: string; file: File };
 
@@ -75,7 +75,6 @@ export default function StoryButton({ className = "" }: { className?: string }) 
                 aria-haspopup="dialog"
                 className={`flex h-11 items-center justify-center gap-2 rounded-full bg-[linear-gradient(90deg,#833AB4,#C13584_70%,#D6306F)] px-4 text-sm font-extrabold text-white transition hover:brightness-110 active:scale-[0.98] ${className}`}
             >
-                <ImageIcon size={16} />
                 Gecenin Instagram kartı
             </button>
 
@@ -140,7 +139,6 @@ export default function StoryButton({ className = "" }: { className?: string }) 
                                         onClick={() => void share()}
                                         className={`${btn} bg-accent text-on-accent`}
                                     >
-                                        <Share2 size={16} />
                                         Paylaş
                                     </button>
                                 )}
@@ -152,7 +150,6 @@ export default function StoryButton({ className = "" }: { className?: string }) 
                                         canShare ? "bg-raised text-ink" : "bg-accent text-on-accent"
                                     } ${ready ? "" : "pointer-events-none opacity-50"}`}
                                 >
-                                    <Download size={16} />
                                     İndir
                                 </a>
                             </div>

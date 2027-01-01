@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Play, Trophy, Vote, X } from "lucide-react";
+import { Vote, X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
 import {
     POLL_MAX_OPTIONS,
@@ -131,7 +131,6 @@ export default function PollDash({
             {pick.length > 0 && (
                 <div className="rounded-lg bg-raised p-3">
                     <p className="flex items-center gap-2 text-sm font-bold text-ink">
-                        <Vote size={16} className="shrink-0 text-accent" />
                         Anket hazırlığı · {pick.length}/{POLL_MAX_OPTIONS} şarkı
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -180,11 +179,6 @@ export default function PollDash({
             {poll && (open || showResult) && (
                 <div className="rounded-lg bg-accent/[0.08] p-3 ring-1 ring-accent/25">
                     <p className="flex items-center gap-2 text-sm font-bold text-ink">
-                        {open ? (
-                            <Vote size={16} className="shrink-0 text-accent" />
-                        ) : (
-                            <Trophy size={16} className="shrink-0 text-accent" />
-                        )}
                         <span className="min-w-0 flex-1 truncate">
                             {open
                                 ? "Anket açık"
@@ -239,7 +233,6 @@ export default function PollDash({
                                         }
                                         className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-accent text-xs font-extrabold text-on-accent transition active:scale-95 disabled:opacity-50"
                                     >
-                                        <Play size={13} fill="currentColor" />
                                         Kazananı çal
                                     </button>
                                 )}

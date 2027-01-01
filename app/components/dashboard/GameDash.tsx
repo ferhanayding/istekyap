@@ -6,12 +6,11 @@ import Ranking from "../game/Ranking";
 import { millimetres } from "../game/shared";
 import { DISPLAY_MS } from "@/lib/prizes";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import {
     COUNTDOWN_MS,
-    GAME_TITLE,
     GAME_MAX_PLAYERS,
     GUESS_ANSWER_MS,
     MATCH_SIZES,
@@ -33,49 +32,44 @@ import { useToast } from "../Toast";
 type DashState = GameState & { left: { quiz: number; closest: number } };
 
 const KIND_LABEL: Record<GameKind, string> = {
-    race: "🏇 At yarışı",
-    wheel: "🎡 Şans çarkı",
-    quiz: "❓ Soru",
-    closest: "📏 Kim daha yakın",
-    ten: "⏱️ Tam 10 saniye",
-    words: "✍️ İsim Şehir",
-    snake: "🐍 Yılan",
-    cake: "🎂 Pasta Kulesi",
+    race: "At yarışı",
+    wheel: "Şans çarkı",
+    quiz: "Soru",
+    closest: "Kim daha yakın",
+    ten: "Tam 10 saniye",
+    words: "İsim Şehir",
+    snake: "Yılan",
+    cake: "Pasta Kulesi",
 };
 
 // Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
 // düğmesi var: ne açılacağı baştan belli olsun.
 type GameId = GameKind | "insta" | "majority" | "math";
-type GameCard = { id: GameId; emoji: string; name: string; about: string };
+type GameCard = { id: GameId; name: string; about: string };
 
 const MOVE_GAMES: GameCard[] = [
     {
         id: "race",
-        emoji: "🏇",
         name: "At yarışı",
         about: "Herkes ekranı sağa kaydırıp atını koşturur, ilk bitiren kazanır. En fazla 25 saniye.",
     },
     {
         id: "ten",
-        emoji: "⏱️",
         name: "Tam 10 saniye",
         about: "Sayaç 5 saniye sonra gizlenir. DUR'a tam 10. saniyeye en yakın basan kazanır.",
     },
     {
         id: "snake",
-        emoji: "🐍",
         name: "Yılan",
         about: "Herkesin ekranına eski tuşlu telefon gelir, 2-4-6-8 ile yılanını yönetir. Duvara, kendine ya da bombaya çarpan yanar. En çok puan kazanır, en fazla 30 saniye.",
     },
     {
         id: "cake",
-        emoji: "🎂",
         name: "Pasta Kulesi",
         about: "Kayan pasta dilimini tam zamanında bırakıp üst üste dizersin, taşan kısım kesilir. En çok kat dizen kazanır, eşitlikte daha düzgün dizen. En fazla 30 saniye.",
     },
     {
         id: "wheel",
-        emoji: "🎡",
         name: "Şans çarkı",
         about: "Katılan herkesin adı çarkta döner, kazanan şansa çıkar. 7 saniye.",
     },
@@ -83,31 +77,26 @@ const MOVE_GAMES: GameCard[] = [
 const QUESTION_GAMES: GameCard[] = [
     {
         id: "quiz",
-        emoji: "❓",
         name: "Soru",
         about: "4 şıklı karışık sorular: genel kültür ve Azerbaycan. Her doğru 1 puan.",
     },
     {
         id: "majority",
-        emoji: "🗳️",
         name: "Çoğunluk Ne Dedi?",
         about: "En çok seçilen şıkkı bul, 1 puan kazan. Eşit oy alan lider şıkların hepsi puan getirir. Eşit puanda hız belirler.",
     },
     {
         id: "insta",
-        emoji: "📸",
         name: "Instagram",
         about: "“Kimin takipçisi daha çok?” 2 ünlüden biri seçilir (futbolcular ya da ünlü kadınlar). Her doğru 1 puan.",
     },
     {
         id: "math",
-        emoji: "🧮",
         name: "Matematik",
         about: "“3 + 5 − 1” ya da “10 × 3 − 27” gibi kısa, kolay işlemler, 4 şık. Her doğru 1 puan, her maçta yeni işlemler.",
     },
     {
         id: "closest",
-        emoji: "📏",
         name: "Kim daha yakın",
         about: "Cevabı sayı olan sorular, örneğin “Filler kaç ay hamile kalır?”. En yakın 3 tahmin 3, 2, 1 puan alır.",
     },
@@ -115,7 +104,6 @@ const QUESTION_GAMES: GameCard[] = [
 const WORD_GAMES: GameCard[] = [
     {
         id: "words",
-        emoji: "✍️",
         name: "İsim Şehir",
         about: "Herkese aynı harf düşer: 40 saniyede isim, şehir, hayvan ve bitki Türkçe yazılır. Kimsenin yazmadığı cevap 10, aynı olan 5 puan. Sonra belli olmayan kelimeler buraya düşer, olur ya da olmaz dersin. Sonuç sen açıklayınca çıkar.",
     },
@@ -173,7 +161,7 @@ function dashboardReader(read: () => Promise<boolean>) {
     };
 }
 
-// Dashboard → Oyunlar → Kim Sarhoş Olmak İster?: oyunu aç (herkese "Katıl" penceresi), oyun
+// Dashboard → Oyunlar: oyunu aç (herkese "Katıl" penceresi), oyun
 // başlat, kazananın adı burada büyük görünür. Ziyaretçi tarafı: app/components/game/GameHub.tsx
 export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; onDirty: (dirty: boolean) => void }) {
     const [state, setState] = useState<DashState | null>(null);
@@ -306,13 +294,10 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
             role="radio"
             aria-checked={picked === g.id}
             onClick={() => setPicked(g.id)}
-            className={`flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-xs font-extrabold leading-tight transition active:scale-[0.97] ${
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-xs font-extrabold leading-tight transition active:scale-[0.97] ${
                 picked === g.id ? "bg-accent text-on-accent" : "bg-raised text-ink hover:bg-line"
             }`}
         >
-            <span aria-hidden className="text-2xl leading-none">
-                {g.emoji}
-            </span>
             {g.name}
         </button>
     );
@@ -335,8 +320,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
     return (
         <div className="flex flex-col rounded-lg bg-surface p-4">
             <p className="flex items-center gap-2 text-base font-bold text-ink">
-                <span aria-hidden>🍻</span>
-                {GAME_TITLE}
+                Oyunlar
                 {session && <span className="ml-auto text-xs font-bold text-muted">{players.length}/{GAME_MAX_PLAYERS} kişi</span>}
             </p>
 
@@ -362,7 +346,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                         onClick={() => void act({ action: "open" })}
                         className={`${btn} mt-3 w-full bg-accent text-on-accent`}
                     >
-                        🍻 Oyunu aç
+                        Oyunu aç
                     </button>
                 </>
             )}
@@ -385,7 +369,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                     {round && (
                         <div className="mt-3 rounded-lg bg-raised p-3">
                             <p className="flex items-center gap-2 text-sm font-extrabold">
-                                {match?.majority ? "🗳️ Çoğunluk Ne Dedi?" : match?.math ? "🧮 Matematik" : step?.notes ? "📸 Instagram" : KIND_LABEL[round.kind]}
+                                {match?.majority ? "Çoğunluk Ne Dedi?" : match?.math ? "Matematik" : step?.notes ? "Instagram" : KIND_LABEL[round.kind]}
                                 {match && (
                                     <span className="text-xs font-bold text-muted">
                                         · Soru {stepIndex + 1}/{match.total}
@@ -501,7 +485,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                             onClick={() => void act({ action: "announce" })}
                                             className={`${btn} mt-2 w-full bg-accent text-on-accent`}
                                         >
-                                            🏁 Sonucu açıkla
+                                            Sonucu açıkla
                                         </button>
                                     )}
                                     {!!words.rejected?.length && (
@@ -523,7 +507,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     <p className="text-muted">{round.ten.answered} kişi bastı</p>
                                     {running && round.ten.top?.slice(0, 3).map((x, i) => (
                                         <p key={x.id} className="mt-0.5 flex items-center gap-2">
-                                            <span>{["🥇", "🥈", "🥉"][i]}</span>
+                                            <span>{i + 1}.</span>
                                             {name(byId.get(x.id))}
                                             <span className="ml-auto tabular-nums text-muted">
                                                 {(x.guess / 1000).toFixed(2).replace(".", ",")} sn
@@ -538,7 +522,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     <p className="text-muted">{round.snake.board.length} kişi yandı</p>
                                     {running && round.snake.board.slice(0, 3).map((x, i) => (
                                         <p key={x.id} className="mt-0.5 flex items-center gap-2">
-                                            <span>{["🥇", "🥈", "🥉"][i]}</span>
+                                            <span>{i + 1}.</span>
                                             {name(byId.get(x.id))}
                                             <span className="ml-auto tabular-nums text-muted">
                                                 {x.points} puan · {secs(x.ms)}
@@ -553,7 +537,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     <p className="text-muted">{round.cake.board.length} kişi bitirdi</p>
                                     {running && round.cake.board.slice(0, 3).map((x, i) => (
                                         <p key={x.id} className="mt-0.5 flex items-center gap-2">
-                                            <span>{["🥇", "🥈", "🥉"][i]}</span>
+                                            <span>{i + 1}.</span>
                                             {name(byId.get(x.id))}
                                             <span className="ml-auto tabular-nums text-muted">
                                                 {x.floors} kat · kayma {millimetres(x.slip)} mm
@@ -569,7 +553,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
                             {round.winner && (
                                 <p className="mt-3 rounded-lg bg-accent/15 p-3 text-center text-lg">
-                                    🏆 Kazanan: {name(round.winner)}
+                                    Kazanan: {name(round.winner)}
                                     {lead && <span className="mt-1 block text-xs font-bold text-muted">{lead}</span>}
                                 </p>
                             )}
@@ -617,7 +601,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
                             <div className="mt-3 rounded-xl bg-raised p-3">
                                 <p className="text-sm font-extrabold text-ink">
-                                    {game.emoji} {game.name}
+                                    {game.name}
                                 </p>
                                 <p className="mt-0.5 text-xs leading-relaxed text-muted">{game.about}</p>
 
@@ -656,7 +640,6 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     onClick={startPicked}
                                     className={`${btn} mt-3 h-12 w-full bg-accent text-base text-on-accent`}
                                 >
-                                    <Play size={18} fill="currentColor" aria-hidden />
                                     Başlat: {game.name}
                                     {hasQuestions ? ` · ${count} soru` : ""}
                                 </button>

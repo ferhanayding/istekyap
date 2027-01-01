@@ -280,7 +280,7 @@ export default function CakeView({
                             {result ? (
                                 <>
                                     <p className="text-xs font-bold text-muted">{endText[result.end]}</p>
-                                    <p className="mt-1 text-3xl font-extrabold">🎂 {t("{n} kat", { n: result.floors })}</p>
+                                    <p className="mt-1 text-3xl font-extrabold">{t("{n} kat", { n: result.floors })}</p>
                                     <p className="mt-1 text-sm font-bold text-muted">
                                         {t("kayma {mm} mm", { mm: millimetres(result.slip) })}
                                     </p>

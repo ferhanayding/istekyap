@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { songTitle } from "@/lib/song-title";
-import EqBars from "./EqBars";
 
 // Bütün listelerde (repertuvar, bu gece, eski istekler, son gece) aynı setlist satırı:
 //   01 [kapak]  Şarkı
@@ -32,7 +31,7 @@ export default function SongRow({
     coverAlt?: string;
     name: string;
     artists: string;
-    /** Şu an çalıyor: numaranın yerinde çubuklar, ad vurgu renginde */
+    /** Şu an çalıyor: numara ve ad vurgu renginde */
     playing?: boolean;
     /** Reddedilen: soluk ve kapak gri */
     dim?: boolean;
@@ -51,8 +50,8 @@ export default function SongRow({
             id={id}
             className={`flex gap-3 border-b border-line py-3 font-mono font-medium ${dim ? "opacity-60" : ""}`}
         >
-            <span className="flex h-10 w-6 shrink-0 items-center text-[13px] tabular-nums text-muted">
-                {playing ? <EqBars /> : String(order).padStart(2, "0")}
+            <span className={`flex h-10 w-6 shrink-0 items-center text-[13px] tabular-nums ${playing ? "text-accent" : "text-muted"}`}>
+                {String(order).padStart(2, "0")}
             </span>
 
             {cover ? (

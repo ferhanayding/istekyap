@@ -1,7 +1,6 @@
 "use client";
 
 import { useSwipeScore } from "./useSwipeScore";
-import { Flag } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SWIPE_GRACE_MS, rankRace, tapCap, type GamePlayer, type GameRound, type MyPlayer, type RaceProgress } from "@/lib/game-types";
 import Ranking from "./Ranking";
@@ -77,7 +76,7 @@ export default function RaceView({
         >
             {!finished && firstHome && (
                 <p className="mt-2 shrink-0 rounded-xl bg-accent/10 px-3 py-2 text-center text-sm font-bold text-accent">
-                    🏁 {t("İlk bitiren: {name}", { name: byId.get(firstHome.id)?.name ?? "?" })}
+                    {t("İlk bitiren: {name}", { name: byId.get(firstHome.id)?.name ?? "?" })}
                 </p>
             )}
 
@@ -155,14 +154,14 @@ export default function RaceView({
                                     <span className="mt-1 text-sm font-bold text-muted">{t("Hazır ol!")}</span>
                                 </>
                             ) : iFinished ? (
-                                <span className="text-2xl font-extrabold text-ink">{t("Bitirdin! 🎉")}</span>
+                                <span className="text-2xl font-extrabold text-ink">{t("Bitirdin!")}</span>
                             ) : racing ? (
                                 <>
                                     <span
                                         key={credited}
                                         className="animate-[mini-in_0.2s_ease-out] text-5xl font-extrabold motion-reduce:animate-none"
                                     >
-                                        ➡️ ➡️ ➡️
+                                        »»»
                                     </span>
                                     <span className="mt-2 text-lg font-extrabold">{t("SAĞA KAYDIR!")}</span>
                                     <span className="mt-0.5 text-sm font-bold tabular-nums opacity-80">
@@ -170,8 +169,7 @@ export default function RaceView({
                                     </span>
                                 </>
                             ) : (
-                                <span className="flex items-center gap-2 text-lg font-extrabold">
-                                    <Flag size={18} />
+                                <span className="text-lg font-extrabold">
                                     {t("Yarış bitti")}
                                 </span>
                             )}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
-import { SWIPE_GRACE_MS, ANSWER_GRACE_MS, RESULT_BUFFER_MS, GAME_MAX_PLAYERS, GAME_TITLE, STEP_REVEAL_MS, isSoloGame, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
+import { SWIPE_GRACE_MS, ANSWER_GRACE_MS, RESULT_BUFFER_MS, GAME_MAX_PLAYERS, STEP_REVEAL_MS, isSoloGame, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
 import PrizeWheel from "./PrizeWheel";
@@ -17,7 +17,7 @@ import SnakeView from "./SnakeView";
 import CakeView from "./CakeView";
 import { PlayerName } from "./shared";
 
-// "Kim Sarhoş Olmak İster?" (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
+// Bar oyunları (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
 // soru, kim daha yakın, tam 10 saniye, İsim Şehir, yılan, pasta kulesi) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
@@ -290,28 +290,30 @@ export default function GameHub() {
                           : round?.quiz?.math
                             ? t("Matematik")
                             : t("Soru");
+    const heading = !joined
+        ? full
+            ? t("Oyun doldu.")
+            : t("Oyun başlıyor! Hemen katıl")
+        : round?.status === "running"
+          ? t("{game} sürüyor!", { game: roundTitle(round.kind) })
+          : t("Oyuna katıldın");
 
     return (
         <>
             {joined && round?.prize && round.winner && state.now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={clock.offset} />
             )}
-            <section className="relative z-10 px-5 py-2" aria-label={GAME_TITLE}>
+            <section className="relative z-10 px-5 py-2" aria-label={heading}>
                 <div className="border-y-2 border-accent py-3">
                     <div className="flex items-center gap-2">
-                        <span aria-hidden className="text-base leading-none">🍻</span>
-                        <h2 className="min-w-0 flex-1 text-balance font-display text-[22px] font-extrabold leading-none text-ink">{GAME_TITLE}</h2>
+                        <h2 className="min-w-0 flex-1 text-balance font-display text-[22px] font-extrabold leading-none text-ink">{heading}</h2>
                         <span className="shrink-0 font-mono text-[13px] font-medium text-muted">
                             {count}/{GAME_MAX_PLAYERS}
                         </span>
                     </div>
 
                     <div className="mt-1.5 text-sm text-muted" role="status">
-                        {!joined ? (
-                            <p>{full ? t("Oyun doldu.") : t("Oyun başlıyor! Hemen katıl 🎉")}</p>
-                        ) : round?.status === "running" ? (
-                            <p>{t("{game} sürüyor!", { game: roundTitle(round.kind) })}</p>
-                        ) : round?.winner ? (
+                        {!joined || round?.status === "running" ? null : round?.winner ? (
                             <p className="flex min-w-0 items-center gap-1">
                                 <span className="shrink-0">{t("Son kazanan:")}</span>
                                 <PlayerName player={round.winner} me={round.winner.id === joined.id} />

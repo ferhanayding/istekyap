@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, RefreshCw, X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import type { NightSummary, SongStat, Stats, StatsResponse } from "@/lib/stats-types";
 import GameStatsCard from "./GameStatsCard";
 import StoryButton from "./StoryButton";
@@ -175,12 +175,12 @@ function Summary({ stats: s }: { stats: Stats }) {
             <Tile label="İstek atan kişi" value={String(s.people)} sub="farklı cihaz" />
             <Tile label="Onay oranı" value={pct(s.approvalRate)} sub="onaylanan / karar verilen" />
             <Tile label="Çalınan" value={String(s.plays)} sub="şarkı çalındı" />
-            <Tile label="Beğeni" value={`${s.likes} / ${s.dislikes}`} sub="👍 / 👎" />
+            <Tile label="Beğeni" value={`${s.likes} / ${s.dislikes}`} sub="beğeni / beğenmeme" />
             <Tile label="Bekleme süresi" value={waitText(s.medianWaitMin)} sub="istekten çalınmaya (ortanca)" />
             <div className="col-span-2">
                 <Tile
                     label="Yorumlar"
-                    value={s.avgRating === null ? "—" : `★ ${s.avgRating.toFixed(1).replace(".", ",")}`}
+                    value={s.avgRating === null ? "—" : `${s.avgRating.toFixed(1).replace(".", ",")} / 5`}
                     sub={`${s.comments} yorum`}
                 />
             </div>
@@ -263,9 +263,9 @@ function rows(stats: Stats, list: ListKey): Row[] {
         case "requested":
             return top((s) => s.requests, "istek");
         case "liked":
-            return top((s) => s.likes, "👍");
+            return top((s) => s.likes, "beğeni");
         case "disliked":
-            return top((s) => s.dislikes, "👎");
+            return top((s) => s.dislikes, "beğenmeme");
         case "played":
             return top((s) => s.plays, "kez");
         case "artists": {
@@ -411,10 +411,7 @@ function Nights({ nights }: { nights: NightSummary[] }) {
                                             {n.games ? ` · ${n.games} oyun, ${n.gamePeople} oyuncu` : ""}
                                         </span>
                                     </span>
-                                    <ChevronDown
-                                        size={18}
-                                        className={`shrink-0 text-muted transition ${isOpen ? "rotate-180" : ""}`}
-                                    />
+                                    <span className="shrink-0 text-xs font-bold text-muted">{isOpen ? "Kapat" : "Aç"}</span>
                                 </button>
                                 {isOpen && (
                                     <ol className="mb-3 space-y-1.5">
@@ -459,8 +456,8 @@ function SongDetail({ song: s, onClose }: { song: SongStat; onClose: () => void 
         ["Reddedildi", String(s.rejected)],
         ["Çalındı", `${s.plays} kez`],
         ["Beğeni oranı", votes ? `%${Math.round((s.likes / votes) * 100)}` : "—"],
-        ["👍 Beğeni", String(s.likes)],
-        ["👎 Beğenmeme", String(s.dislikes)],
+        ["Beğeni", String(s.likes)],
+        ["Beğenmeme", String(s.dislikes)],
     ];
 
     return (

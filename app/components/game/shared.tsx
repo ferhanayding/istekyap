@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useT, type T } from "@/lib/i18n";
-import { GAME_TITLE, type GamePlayer, type Standing } from "@/lib/game-types";
+import { type GamePlayer, type Standing } from "@/lib/game-types";
 
 // Sunucu saatiyle şimdiki an (geri sayım ve dönüş herkeste aynı anda biter). İlk çizimde 0.
 export function useServerNow(offset: number, everyMs = 100): number {
@@ -37,7 +37,7 @@ export function PlayerName({ player, me = false }: { player: Pick<GamePlayer, "n
     );
 }
 
-// Sıralama ve sonuç satırı: sıra ya da madalya, isim, sağda değer. Benim satırım baştan sona yeşil.
+// Sıralama ve sonuç satırı: sıra numarası, isim, sağda değer. Benim satırım baştan sona yeşil.
 export function PlayerRow({
     lead,
     player,
@@ -163,9 +163,6 @@ export function RoundShell({
             <div className="relative flex h-full w-full max-w-[480px] flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
                 <div className="flex shrink-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-bold text-accent">
-                            🍻 {GAME_TITLE}
-                        </p>
                         <h2 className="truncate font-display text-[28px] font-extrabold leading-tight">{title}</h2>
                     </div>
                     {badge}
@@ -187,13 +184,13 @@ export function RoundShell({
                                 className="mt-1 truncate font-display text-[32px] font-extrabold leading-tight"
                                 style={{ color: meWon ? ME_COLOR : winner.color }}
                             >
-                                🏆 {winner.name}
+                                {winner.name}
                             </p>
                         ) : (
                             <p className="mt-1 text-sm text-muted">{t("Bu sefer kazanan çıkmadı.")}</p>
                         )}
                         {meWon && (
-                            <p className="mt-1 text-sm font-bold text-ink">{t("Sen kazandın! 🎉")}</p>
+                            <p className="mt-1 text-sm font-bold text-ink">{t("Sen kazandın!")}</p>
                         )}
                     </div>
                 )}
@@ -233,7 +230,7 @@ export function Standings({
     const row = (s: Standing, rank: number) => (
         <PlayerRow
             key={s.id}
-            lead={rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : `${rank}.`}
+            lead={`${rank}.`}
             player={byId.get(s.id)}
             mine={s.id === me?.id}
             {...standingText(t, s)}

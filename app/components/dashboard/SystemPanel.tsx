@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, ChevronDown, Moon, Play, Square, Trash2, Undo2 } from "lucide-react";
 import type { DashboardSystem, SystemAction } from "@/lib/use-dashboard-system";
 import {
     DEFAULT_REQUEST_LIMIT,
@@ -11,7 +10,6 @@ import {
     validLimitValue,
 } from "@/lib/request-limit";
 import { MAX_NEXT_SHOW } from "@/lib/visitor-types";
-import EqBars from "../EqBars";
 import StoryButton from "./StoryButton";
 
 // "Geceyi bitir"den sonra geri alma süresi (sunucudaki UNDO_END_MS ile aynı)
@@ -185,7 +183,7 @@ function NextShowCard({
                 Sonraki sahne
             </label>
             <p className="mt-1 text-xs text-muted">
-                Gece kapalıyken ziyaretçilere gösterilir. Boş kaydedersen görünmez.
+                Gece kapalıyken sitenin en üstünde yazar. Boşsa &quot;Her Çarşamba Sahnebar&quot; yazar, özel bir gece olursa buraya yaz.
             </p>
             <div className="mt-3 flex items-center gap-2">
                 <input
@@ -274,7 +272,6 @@ export default function SystemPanel({
                         </>
                     ) : (
                         <>
-                            <Moon size={16} className="text-muted" />
                             Gece kapalı
                         </>
                     )}
@@ -304,7 +301,6 @@ export default function SystemPanel({
                         }
                         className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-danger text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                     >
-                        <Square size={16} fill="currentColor" />
                         Geceyi bitir
                     </button>
                 ) : (
@@ -319,7 +315,6 @@ export default function SystemPanel({
                         }
                         className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                     >
-                        <Play size={16} fill="currentColor" />
                         Geceyi başlat
                     </button>
                 )}
@@ -333,7 +328,6 @@ export default function SystemPanel({
                             onClick={() => run({ action: "undo_end" })}
                             className="flex h-8 items-center gap-1.5 rounded-full bg-line px-3 text-xs font-extrabold text-ink transition active:scale-95 disabled:opacity-50"
                         >
-                            <Undo2 size={14} />
                             Geri al
                         </button>
                     </div>
@@ -357,7 +351,7 @@ export default function SystemPanel({
                     />
                     <Switch
                         label="Oylama"
-                        desc="Çalınan şarkılara 👍 / 👎."
+                        desc="Çalınan şarkılara beğeni ve beğenmeme."
                         on={state.votingOpen}
                         disabled={busy}
                         onChange={(value) => run({ action: "set", key: "voting_open", value })}
@@ -396,7 +390,6 @@ export default function SystemPanel({
                     <div className="mt-2 flex items-center gap-3">
                         <div className="min-w-0 flex-1">
                             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-accent">
-                                <EqBars />
                                 Çalıyor
                             </span>
                             <p className="mt-0.5 truncate text-sm font-bold">
@@ -409,7 +402,6 @@ export default function SystemPanel({
                             onClick={() => run({ action: "stop" })}
                             className="flex h-10 items-center gap-1.5 rounded-full bg-danger/20 px-4 text-sm font-extrabold text-danger transition active:scale-95 disabled:opacity-50"
                         >
-                            <Square size={14} fill="currentColor" />
                             Durdur
                         </button>
                     </div>
@@ -428,10 +420,8 @@ export default function SystemPanel({
             <details className="group rounded-lg bg-surface">
                 <summary className="flex cursor-pointer list-none items-center justify-between p-4 text-sm font-bold text-muted [&::-webkit-details-marker]:hidden">
                     Gelişmiş
-                    <ChevronDown
-                        size={16}
-                        className="transition-transform group-open:rotate-180"
-                    />
+                    <span className="text-xs group-open:hidden">Aç</span>
+                    <span className="hidden text-xs group-open:inline">Kapat</span>
                 </summary>
                 <div className="flex flex-col gap-2 px-4 pb-4">
                     <p className="text-xs text-faint">
@@ -448,7 +438,6 @@ export default function SystemPanel({
                         }
                         className={dangerBtn}
                     >
-                        <Trash2 size={16} />
                         İstekleri kalıcı sil
                     </button>
                     <button
@@ -462,7 +451,6 @@ export default function SystemPanel({
                         }
                         className={dangerBtn}
                     >
-                        <BarChart3 size={16} />
                         Tüm istatistikleri sıfırla
                     </button>
                 </div>

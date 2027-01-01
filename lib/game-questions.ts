@@ -1,4 +1,4 @@
-// "Kim Sarhoş Olmak İster?" soruları. a: doğru cevap, wrong: üç yanlış şık.
+// Oyun soruları. a: doğru cevap, wrong: üç yanlış şık.
 // Şıklar her soruldukta karıştırılır (lib/game.ts). Yeni soru eklemek için listeye bir satır ekle.
 // Müzik dışı, komik ve şaşırtıcı genel kültür; cevaplar kaynaklardan kontrol edildi.
 // Not: dashboard soruyu sıra numarasıyla seçer, araya ekleme yapmak yerine sona eklemek iyi olur.

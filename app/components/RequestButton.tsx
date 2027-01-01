@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Plus, Search, ThumbsUp, Timer, X } from "lucide-react";
+import { ThumbsUp, X } from "lucide-react";
 import type { Track } from "@/lib/spotify";
 import { BLOCKED_MESSAGE, isBlocked } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
@@ -213,18 +213,13 @@ function OpenRequestButton() {
                     onClick={openPanel}
                     inert={open}
                     disabled={waiting}
-                    className={`absolute inset-0 flex w-full items-center justify-between rounded-md px-4 font-display text-[21px] font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${waiting
+                    className={`absolute inset-0 flex w-full items-center justify-center rounded-md px-4 font-display text-[21px] font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${waiting
                         ? "cursor-not-allowed bg-raised text-muted"
                         : "bg-accent text-on-accent disabled:opacity-70"
                         } ${open ? "scale-95 opacity-0" : "opacity-100 enabled:active:scale-[0.98]"
                         }`}
                 >
-                    <span className="flex items-center gap-2">
-                        {waiting ? (
-                            <Timer size={19} />
-                        ) : (
-                            <Plus size={21} strokeWidth={3} />
-                        )}
+                    <span>
                         {waiting ? (
                             <span>
                                 {t.rich("Sonraki istek hakkın {time} sonra", {
@@ -239,9 +234,6 @@ function OpenRequestButton() {
                             t("Repertuvar dışından iste")
                         )}
                     </span>
-                    {!waiting && (
-                        <ChevronRight size={20} />
-                    )}
                 </button>
 
                 {/* Arama kutusu */}
@@ -252,7 +244,6 @@ function OpenRequestButton() {
                 >
                     {sent ? (
                         <>
-                            <Check size={18} className="shrink-0 text-accent" />
                             <p className="min-w-0 flex-1 truncate text-sm font-semibold">
                                 {sentCount
                                     ? t("İsteğe katıldın · {n} kişi istedi: {name}", {
@@ -264,7 +255,6 @@ function OpenRequestButton() {
                         </>
                     ) : (
                         <>
-                            <Search size={18} className="shrink-0 text-muted" />
                             <input
                                 ref={inputRef}
                                 value={query}

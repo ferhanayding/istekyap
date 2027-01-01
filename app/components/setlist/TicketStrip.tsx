@@ -1,114 +1,42 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
 import { SHOW_BAND } from "@/lib/brand";
-import { formatWeekday, useT, type T } from "@/lib/i18n";
-import { countdown, parseShow } from "@/lib/show-time";
+import { useT } from "@/lib/i18n";
 import { useSystem } from "@/lib/system-context";
-import EqBars from "../EqBars";
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "../Instagram";
 
-/** Saat telefonda okunur: sunucudaki hazır sayfada 0, açılınca gerçek an */
-function useNow(everyMs: number): number {
-    const [now, setNow] = useState(0);
-    useEffect(() => {
-        const tick = () => setNow(Date.now());
-        const first = setTimeout(tick, 0);
-        const timer = setInterval(tick, everyMs);
-        return () => {
-            clearTimeout(first);
-            clearInterval(timer);
-        };
-    }, [everyMs]);
-    return now;
-}
-
-type Ticket = { title: string; call: string; stub?: ReactNode };
-
-function Left({ big, small }: { big: string; small: string }) {
-    return (
-        <>
-            <span className="text-[26px] font-extrabold leading-none">{big}</span>
-            <span className="mt-1 text-sm font-semibold leading-none">{small}</span>
-        </>
-    );
-}
-
-// Gece kapalıyken: dashboard'daki "sonraki sahne" yazısı. Gün ve saat okunabiliyorsa geri sayım da çıkar
-function nextShowTicket(t: T, text: string | null, now: number): Ticket {
-    const call = t("Şarkını şimdiden seç, sahne başlayınca iste.");
-    if (!text) {
-        return {
-            title: t("Sahne tarihi yakında"),
-            call: SHOW_BAND ? t("Yeni tarihi Instagram'da duyuruyoruz.") : call,
-        };
-    }
-    const show = now > 0 ? parseShow(text, now) : null;
-    if (!show) return { title: text, call };
-
-    const time = new Intl.DateTimeFormat("tr-TR", {
-        timeZone: "Europe/Istanbul",
-        hour: "2-digit",
-        minute: "2-digit",
-    }).format(show.at);
-    const title = `${formatWeekday(t, show.at)} ${time}`;
-    const left = countdown(show.at, now);
-    if (left.over) return { title: t("Birazdan başlıyoruz"), call };
-
-    const parts = [
-        left.days > 0 && t("{n} gün", { n: left.days }),
-        left.hours > 0 && t("{n} saat", { n: left.hours }),
-        left.days === 0 && left.minutes > 0 && t("{n} dakika", { n: left.minutes }),
-    ].filter((p) => p !== false);
-    return {
-        title,
-        // Yer yazıldıysa çağrının önünde durur
-        call: show.extra ? `${show.extra}. ${call}` : call,
-        stub: <Left big={parts[0]} small={parts[1] ? `${parts[1]} ${t("kaldı")}` : t("kaldı")} />,
-    };
-}
-
-// Sayfanın en üstü: sahne bileti. Solda gün ve çağrı, koparılan uçta geri sayım.
+// Sayfanın en üstü. Gece kapalıyken bilet: ne zaman nerede olduğumuz ve rezervasyon için Instagram.
+// Özel bir gece için dashboard'daki "Sonraki sahne" kutusu doldurulursa başlıkta o yazı çıkar.
+// İstekler açıkken hiç çıkmaz (yer aramaya ve listeye kalsın); arada ince bir satır nedenini söyler.
 export default function TicketStrip() {
     const { loaded, nightOpen, requestsOpen, votingOpen, nextShow } = useSystem();
     const t = useT();
-    const now = useNow(15_000);
-    if (!loaded) return <div className="mx-3 mt-3 h-24 rounded-[4px] bg-accent" aria-hidden />;
+    if (!loaded) return <div className="mx-3 mt-3 h-[168px] rounded-[4px] bg-accent" aria-hidden />;
+    if (requestsOpen) return null;
 
-    const ticket: Ticket = requestsOpen
-        ? { title: t("Şimdi sahnedeyiz"), call: t("İstekler açık") }
-        : votingOpen
-          ? { title: t("İstekler kapalı"), call: t("Çalınan şarkılara oy verebilirsin.") }
-          : nightOpen
-            ? { title: t("Kısa bir mola"), call: t("Birazdan buradayız, istekler yeniden açılacak.") }
-            : nextShowTicket(t, nextShow, now);
-
-    // Gece açıkken tek satırlık ince şerit
-    if (nightOpen) {
+    if (nightOpen || votingOpen) {
         return (
-            <section className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[4px] bg-accent px-3 py-2 font-display text-on-accent">
-                <p className="flex items-center gap-2.5 text-[20px] font-extrabold uppercase leading-none">
-                    {requestsOpen && <EqBars className="h-4 [&>span]:bg-on-accent" />}
-                    {ticket.title.toLocaleUpperCase(t.locale)}
-                </p>
-                <p className="ml-auto text-[16px] font-semibold leading-tight">{ticket.call}</p>
-            </section>
+            <p className="mx-3 mt-2 rounded-[4px] bg-accent px-3 py-1.5 font-display text-[17px] font-semibold leading-tight text-on-accent">
+                <span className="font-extrabold">{votingOpen ? t("İstekler kapalı") : t("Kısa bir mola")}.</span>{" "}
+                {votingOpen
+                    ? t("Çalınan şarkılara oy verebilirsin.")
+                    : t("Birazdan buradayız, istekler yeniden açılacak.")}
+            </p>
         );
     }
 
     return (
-        <section
-            className={`@container mx-3 mt-3 flex shrink-0 rounded-[4px] bg-accent text-on-accent ${ticket.stub ? "ticket-notch" : ""}`}
-        >
-            <div className="min-w-0 flex-1 px-4 py-3.5">
-                <p className="text-balance font-display text-[clamp(1.9rem,10cqw,2.6rem)] font-extrabold uppercase leading-[0.92]">
-                    {ticket.title.toLocaleUpperCase(t.locale)}
-                </p>
-                <p className="mt-1.5 font-display text-[17px] font-semibold leading-tight">{ticket.call}</p>
-            </div>
-            {ticket.stub && (
-                <div className="flex w-24 shrink-0 flex-col items-center justify-center border-l-2 border-dashed border-on-accent/45 px-1 text-center font-display uppercase">
-                    {ticket.stub}
-                </div>
+        <section className="@container mx-3 mt-3 rounded-[4px] bg-accent px-4 pb-2 pt-3.5 font-display text-on-accent">
+            <p className="text-balance text-[clamp(1.9rem,12cqw,2.9rem)] font-extrabold uppercase leading-[0.95]">
+                {(nextShow ?? t("Her Çarşamba Sahnebar")).toLocaleUpperCase(t.locale)}
+            </p>
+            {SHOW_BAND && (
+                <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="mt-2.5 block">
+                    <span className="block text-[18px] font-semibold leading-tight">{t("Rezervasyon için DM yaz")}</span>
+                    <span className="block pb-1.5 text-[clamp(1.75rem,10.5cqw,2.5rem)] font-extrabold leading-tight underline decoration-2 underline-offset-4">
+                        {INSTAGRAM_HANDLE}
+                    </span>
+                </a>
             )}
         </section>
     );

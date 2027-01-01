@@ -102,10 +102,10 @@ export default function TenView({
         }
     }
 
-    const row = (x: GuessResult, medal: string) => (
+    const row = (x: GuessResult) => (
         <PlayerRow
             key={x.id}
-            lead={medal}
+            lead=""
             player={byId.get(x.id)}
             mine={me?.id === x.id}
             value={secs(x.guess)}
@@ -149,7 +149,7 @@ export default function TenView({
                                     {visible ? (elapsed / 1000).toFixed(2).replace(".", ",") : "?,??"}
                                 </p>
                                 {!visible && pressed === null && (
-                                    <p className="mt-1 text-sm font-bold text-muted">{t("Sayaç gizlendi, kafandan say! 🤫")}</p>
+                                    <p className="mt-1 text-sm font-bold text-muted">{t("Sayaç gizlendi, kafandan say!")}</p>
                                 )}
                             </>
                         ) : null}
@@ -183,7 +183,7 @@ export default function TenView({
                             >
                                 {pressed !== null ? (
                                     <span className="px-4 text-lg font-extrabold text-ink">
-                                        {t("Bastın! 🤞 Sonuç tur bitince gelecek.")}
+                                        {t("Bastın! Sonuç tur bitince gelecek.")}
                                     </span>
                                 ) : (
                                     <span className="text-5xl font-extrabold">{t("DUR!")}</span>
@@ -214,7 +214,7 @@ export default function TenView({
                 {finished && game?.worst && (
                     <ol className="mt-2 shrink-0 space-y-0.5 rounded-2xl bg-surface p-2.5">
                         <li className="px-1.5 pb-1 text-xs font-bold uppercase tracking-widest text-faint">{t("En uçuk zaman")}</li>
-                        {row(game.worst, "😂")}
+                        {row(game.worst)}
                     </ol>
                 )}
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { HistorySong } from "@/lib/history-types";
 import type { RequestStatus } from "@/lib/use-request-feed";
 import { useLive } from "@/lib/live-client";
@@ -115,7 +115,6 @@ export default function RequestHistory({
         <>
             <div className="flex items-center gap-3 border-b border-line">
                 <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5">
-                    <Search size={17} className="shrink-0 text-muted" />
                     <input
                         value={query}
                         onFocus={(e) => scrollToListStart(e.currentTarget, true)}

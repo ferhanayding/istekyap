@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, MessageSquareText, Star, X } from "lucide-react";
+import { Star, X } from "lucide-react";
 import { isBlockedComment } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
@@ -116,7 +116,6 @@ export default function CommentButton({ className }: { className: string }) {
                 aria-haspopup="dialog"
                 className={className}
             >
-                <MessageSquareText size={15} />
                 <span className="min-[400px]:hidden">{t("Yorum")}</span>
                 <span className="hidden min-[400px]:inline">{t("Yorum yap")}</span>
             </button>
@@ -149,9 +148,6 @@ export default function CommentButton({ className }: { className: string }) {
 
                             {state === "done" ? (
                                 <div className="flex flex-col items-center py-8 text-center">
-                                    <span className="flex size-14 items-center justify-center rounded-full bg-accent text-on-accent">
-                                        <Check size={28} strokeWidth={3} />
-                                    </span>
                                     <h2
                                         id="yorum-baslik"
                                         className="mt-4 font-display text-[30px] font-extrabold leading-none"

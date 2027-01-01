@@ -10,7 +10,7 @@ import {
     type ComponentType,
     type ReactNode,
 } from "react";
-import { Bookmark, X } from "lucide-react";
+import { X } from "lucide-react";
 import { lyricsUrl } from "@/lib/lyrics";
 import { fold } from "@/lib/fold";
 import { useT } from "@/lib/i18n";
@@ -313,7 +313,6 @@ function SaveBar({ id }: { id: string }) {
                     saved ? "bg-line text-ink" : "bg-accent text-on-accent"
                 }`}
             >
-                <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
                 {saved ? t("Kaydedildi") : t("Sonraki sahneye kaydet")}
             </button>
         </div>

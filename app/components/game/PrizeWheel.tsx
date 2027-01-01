@@ -44,7 +44,7 @@ function Spin({ spin, winner, offset, close }: {
             <button type="button" aria-label={t("Kapat")} onClick={close}
                 className="absolute top-2 right-2 size-10 rounded-full text-2xl text-muted">×</button>
             <p className="text-xs font-bold tracking-widest text-accent uppercase">{t("Ödül çarkı")}</p>
-            <p className="mt-1 truncate px-4 text-2xl font-extrabold">🏆 {winner}</p>
+            <p className="mt-1 truncate px-4 text-2xl font-extrabold">{winner}</p>
             <div className="relative mx-auto my-5 aspect-square w-[min(70vw,40dvh,290px)]">
                 <div className="absolute -top-2 left-1/2 z-10 -translate-x-1/2 border-x-[12px] border-t-[22px] border-x-transparent border-t-ink drop-shadow-lg" />
                 <div className="absolute inset-0 rounded-full border-4 border-ink shadow-xl motion-reduce:rotate-(--still-angle)!"

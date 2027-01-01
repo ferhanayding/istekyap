@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { DEFAULT_ICON, LABEL_MAX, MAX_PRIZES, SPIN_MS, checkItems, weights, type PrizeItem } from "@/lib/prizes";
 import type { GameRound } from "@/lib/game-types";
 import { useToast } from "../Toast";
@@ -11,7 +11,7 @@ type Row = { key: number; icon: string; label: string; count: string; rare: bool
 
 const pct = (w: number) => "%" + (w * 100).toLocaleString("tr-TR", { maximumSignificantDigits: 3 });
 
-// Dashboard → Oyunlar → Kim Sarhoş Olmak İster? → Ödül çarkı. Gece kapalıyken sıradaki gecenin
+// Dashboard → Oyunlar → Ödül çarkı. Gece kapalıyken sıradaki gecenin
 // ödülleri eklenir, silinir, adedi girilir; gece açıkken stok kilitli, kazanana çark buradan çevrilir.
 export default function PrizePanel({ open, round, reload, now, onDirty }: {
     onDirty: (dirty: boolean) => void; open: boolean; round: GameRound | null; reload: () => Promise<void>; now: number;
@@ -128,7 +128,7 @@ export default function PrizePanel({ open, round, reload, now, onDirty }: {
     return (
         <div className="mt-3 rounded-xl border border-line bg-page p-3">
             <div className="flex items-center gap-2 text-sm font-extrabold">
-                <span className="flex-1">🎁 Ödül çarkı</span>
+                <span className="flex-1">Ödül çarkı</span>
                 {rows && on && <span className="text-accent">{total} {open ? "kaldı" : "adet"}</span>}
                 {rows && (
                     <button
@@ -269,7 +269,7 @@ export default function PrizePanel({ open, round, reload, now, onDirty }: {
                             onClick={add}
                             className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-line text-sm font-bold text-ink transition hover:bg-raised disabled:opacity-50"
                         >
-                            <Plus size={16} /> Ödül ekle
+                            Ödül ekle
                         </button>
                     )}
                     <p className="mt-2 text-xs text-muted">

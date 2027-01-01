@@ -21,7 +21,6 @@ import { RoundShell, useServerNow } from "./shared";
 const LABEL: Record<WordCategory, MsgKey> = { isim: "İsim", sehir: "Şehir", hayvan: "Hayvan", bitki: "Bitki" };
 // Aynı sayılan harfler birlikte görünür: O çıkınca Ö ile başlayan da geçer
 const PAIR: Record<string, string> = { C: "C/Ç", İ: "I/İ", O: "O/Ö", S: "S/Ş", U: "U/Ü" };
-const EMOJI: Record<WordCategory, string> = { isim: "🙋", sehir: "🏙️", hayvan: "🐾", bitki: "🌿" };
 
 type Draft = { words: Words; sent: boolean };
 const draftKey = (round: string) => `istekyap:isim-sehir:${round}`;
@@ -193,7 +192,7 @@ export default function WordsView({
                         {WORD_CATEGORIES.map((c, i) => (
                             <label key={c} className="flex h-12 items-center gap-2 rounded-xl bg-raised px-3 focus-within:bg-line">
                                 <span className="w-20 shrink-0 text-xs font-bold text-muted">
-                                    <span aria-hidden>{EMOJI[c]}</span> {t(LABEL[c])}
+                                    {t(LABEL[c])}
                                 </span>
                                 <input
                                     ref={(el) => {
@@ -232,7 +231,7 @@ export default function WordsView({
 
                 {!finished && !counting && (draft.sent || reviewing) && (
                     <p className="mt-4 shrink-0 rounded-2xl bg-raised p-4 text-center text-sm font-bold" role="status">
-                        {reviewing ? t("Grup cevaplara bakıyor… 👀") : t("Gönderdin! 🤞 Diğerleri bekleniyor.")}
+                        {reviewing ? t("Grup cevaplara bakıyor…") : t("Gönderdin! Diğerleri bekleniyor.")}
                     </p>
                 )}
 
@@ -244,7 +243,7 @@ export default function WordsView({
                             return (
                                 <li key={c} className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
                                     <span className="w-20 shrink-0 text-xs font-bold text-muted">
-                                        <span aria-hidden>{EMOJI[c]}</span> {t(LABEL[c])}
+                                        {t(LABEL[c])}
                                     </span>
                                     <span className="min-w-0 flex-1 truncate font-bold">
                                         {(finished ? mine?.[c]?.text : draft.words[c]?.trim()) || "—"}
@@ -268,7 +267,7 @@ export default function WordsView({
 
                 {finished && !!game?.rejected?.length && (
                     <div className="mt-3 shrink-0 rounded-2xl bg-surface p-3">
-                        <p className="text-xs font-bold uppercase tracking-widest text-faint">{t("Bunlar olmadı 😂")}</p>
+                        <p className="text-xs font-bold uppercase tracking-widest text-faint">{t("Bunlar olmadı")}</p>
                         <p className="mt-1.5 text-sm font-bold [overflow-wrap:anywhere]">{game.rejected.join(" · ")}</p>
                     </div>
                 )}

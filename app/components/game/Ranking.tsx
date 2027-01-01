@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import { useT, type T } from "@/lib/i18n";
 import { rankRace, type GamePlayer, type GameRound } from "@/lib/game-types";
 import { PlayerRow, millimetres, standingText } from "./shared";
@@ -71,7 +70,7 @@ export default function Ranking({
     const row = (r: Row, i: number) => (
         <PlayerRow
             key={r.id}
-            lead={["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}
+            lead={`${i + 1}.`}
             player={byId.get(r.id)}
             mine={i === mine}
             value={r.value}
@@ -105,7 +104,6 @@ export default function Ranking({
                     className="mt-1.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-raised text-xs font-extrabold text-ink transition hover:bg-line active:scale-[0.98]"
                 >
                     {open ? t("Kısalt") : t("Tüm sıralamayı gör")}
-                    <ChevronDown size={15} className={open ? "rotate-180" : ""} aria-hidden />
                 </button>
             )}
         </section>

@@ -6,18 +6,18 @@ import type { GameStats } from "@/lib/stats-types";
 // Dashboard → İstatistik: seçili aralıkta (bu gece / tüm zamanlar) oynanan oyunlar (lib/game-stats.ts)
 
 const KINDS: Record<string, string> = {
-    race: "🏇 At yarışı",
-    ten: "⏱️ Tam 10 saniye",
-    wheel: "🎡 Şans çarkı",
-    quiz: "❓ Soru",
-    insta: "📸 Instagram",
-    majority: "🗳️ Çoğunluk Ne Dedi?",
-    closest: "📏 Kim daha yakın",
-    words: "✍️ İsim Şehir",
-    snake: "🐍 Yılan",
-    cake: "🎂 Pasta Kulesi",
-    math: "🧮 Matematik",
-    tug: "💪 Halat çekme",
+    race: "At yarışı",
+    ten: "Tam 10 saniye",
+    wheel: "Şans çarkı",
+    quiz: "Soru",
+    insta: "Instagram",
+    majority: "Çoğunluk Ne Dedi?",
+    closest: "Kim daha yakın",
+    words: "İsim Şehir",
+    snake: "Yılan",
+    cake: "Pasta Kulesi",
+    math: "Matematik",
+    tug: "Halat çekme",
 };
 const kindName = (kind: string) => KINDS[kind] ?? kind;
 
@@ -101,9 +101,9 @@ export default function GameStatsCard({ stats: s, showDay }: { stats: GameStats;
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate font-semibold text-ink">{kindName(g.kind)}</span>
                                             <span className="block truncate text-xs text-muted">
-                                                {g.winner ? `🏆 ${g.winner}` : "Kazanan yok"}
+                                                {g.winner ? `Kazanan: ${g.winner}` : "Kazanan yok"}
                                                 {g.result && ` · ${g.result}`}
-                                                {g.prize && ` · 🎁 ${g.prize}`}
+                                                {g.prize && ` · ${g.prize}`}
                                             </span>
                                         </span>
                                         <span className="shrink-0 font-extrabold tabular-nums text-ink">{g.players} kişi</span>

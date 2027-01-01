@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { isBlockedComment } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
@@ -147,7 +147,7 @@ export default function RequestSheet({
                         maxLength={MAX_REQUEST_NOTE}
                         autoComplete="off"
                         enterKeyHint="send"
-                        placeholder={t("Örn. Ayşe'nin doğum günü 🎂")}
+                        placeholder={t("Örn. Ayşe'nin doğum günü")}
                         className="mt-1.5 h-11 w-full rounded-xl bg-raised px-3.5 text-base text-ink outline-none placeholder:text-faint focus:bg-line"
                     />
                     <div className="mt-1 flex justify-between gap-3 text-xs text-faint">
@@ -174,10 +174,7 @@ export default function RequestSheet({
                         {sending ? (
                             t("Gönderiliyor…")
                         ) : join ? (
-                            <>
-                                <Plus size={16} strokeWidth={3} />
-                                {t("Ben de iste")}
-                            </>
+                            t("Ben de iste")
                         ) : (
                             t("İste")
                         )}

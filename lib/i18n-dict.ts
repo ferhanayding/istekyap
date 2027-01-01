@@ -12,18 +12,8 @@ export const DICT = {
     "Dashboard girişi": { en: "Dashboard login", az: "Dashboard-a giriş" },
     "Dil seç": { en: "Choose language", az: "Dil seç" },
     // Yeni görünüm: bilet şeridi, grup başlığı, setlist (app/components/setlist)
-    "Sahne tarihi yakında": { en: "Next show soon", az: "Çıxış tarixi tezliklə" },
-    "Yeni tarihi Instagram'da duyuruyoruz.": {
-        en: "We announce the next date on Instagram.",
-        az: "Yeni tarixi Instagram-da elan edirik.",
-    },
-    "Şarkını şimdiden seç, sahne başlayınca iste.": {
-        en: "Pick your song now, request it when the show starts.",
-        az: "Mahnını indidən seç, çıxış başlayanda istə.",
-    },
-    "Birazdan başlıyoruz": { en: "Starting soon", az: "Bir azdan başlayırıq" },
-    "Şimdi sahnedeyiz": { en: "We're on stage", az: "İndi səhnədəyik" },
-    "İstekler açık": { en: "Requests open", az: "İstəklər açıqdır" },
+    "Rezervasyon için DM yaz": { en: "DM us to book a table", az: "Rezervasiya üçün DM yaz" },
+    "Her Çarşamba Sahnebar": { en: "Every Wednesday at Sahnebar", az: "Hər çərşənbə Sahnebar" },
     "Kısa bir mola": { en: "Short break", az: "Qısa fasilə" },
     "Birazdan buradayız, istekler yeniden açılacak.": {
         en: "Back shortly, requests will reopen.",
@@ -34,10 +24,6 @@ export const DICT = {
         en: "You can vote on the songs we played.",
         az: "Çalınan mahnılara səs verə bilərsən.",
     },
-    "{n} gün": { en: ["{n} day", "{n} days"], az: "{n} gün" },
-    "{n} saat": { en: ["{n} hour", "{n} hours"], az: "{n} saat" },
-    "{n} dakika": { en: ["{n} minute", "{n} minutes"], az: "{n} dəqiqə" },
-    kaldı: { en: "to go", az: "qaldı" },
     "sahne duyuruları ve videolar": { en: "show dates and videos", az: "çıxış elanları və videolar" },
     "Sonraki sahneye kaydet": { en: "Save for the next show", az: "Növbəti çıxışa saxla" },
     Kaydedildi: { en: "Saved", az: "Saxlanıldı" },
@@ -94,9 +80,9 @@ export const DICT = {
 
     // İstek kutusu (not)
     "Kime ya da neden?": { en: "Who's it for, or why?", az: "Kimə və ya niyə?" },
-    "Örn. Ayşe'nin doğum günü 🎂": {
-        en: "e.g. Happy birthday Sarah 🎂",
-        az: "Məs. Aynurun ad günü 🎂",
+    "Örn. Ayşe'nin doğum günü": {
+        en: "e.g. Happy birthday Sarah",
+        az: "Məs. Aynurun ad günü",
     },
     "Notu sadece grup görür.": {
         en: "Only the band sees your note.",
@@ -277,11 +263,11 @@ export const DICT = {
     ", senin oyun": { en: ", your vote", az: ", sənin səsin" },
     Oyun: { en: "Your vote", az: "Səsin" },
 
-    // Oyunlar: "Kim Sarhoş Olmak İster?" (oyun adı ve sorular çevrilmez)
+    // Oyunlar (sorular çevrilmez)
     "{n} kişi oyunda": { en: ["{n} player", "{n} players"], az: "{n} nəfər oyunda" },
-    "Oyun başlıyor! Hemen katıl 🎉": {
-        en: "The game is starting! Join in 🎉",
-        az: "Oyun başlayır! Tez qoşul 🎉",
+    "Oyun başlıyor! Hemen katıl": {
+        en: "The game is starting! Join in",
+        az: "Oyun başlayır! Tez qoşul",
     },
     "{game} sürüyor!": { en: "{game} is on!", az: "{game} davam edir!" },
     "Son kazanan:": { en: "Last winner:", az: "Son qalib:" },
@@ -290,6 +276,7 @@ export const DICT = {
         az: "Qrup oyun başladanda ekranın açılacaq.",
     },
     "Oyundasın:": { en: "You're in as:", az: "Oyundasan:" },
+    "Oyuna katıldın": { en: "You're in the game", az: "Oyuna qoşuldun" },
     "İsmi değiştir": { en: "Change name", az: "Adı dəyiş" },
     "Oyuna dön": { en: "Back to the game", az: "Oyuna qayıt" },
     "İsmini değiştir, herkes bu isimle görecek.": {
@@ -324,13 +311,13 @@ export const DICT = {
         en: "When time is up, what you wrote is sent automatically.",
         az: "Vaxt bitəndə yazdıqların özü göndərilir.",
     },
-    "Gönderdin! 🤞 Diğerleri bekleniyor.": {
-        en: "Sent! 🤞 Waiting for the others.",
-        az: "Göndərdin! 🤞 Digərləri gözlənilir.",
+    "Gönderdin! Diğerleri bekleniyor.": {
+        en: "Sent! Waiting for the others.",
+        az: "Göndərdin! Digərləri gözlənilir.",
     },
-    "Grup cevaplara bakıyor… 👀": { en: "The band is checking the answers… 👀", az: "Qrup cavablara baxır… 👀" },
+    "Grup cevaplara bakıyor…": { en: "The band is checking the answers…", az: "Qrup cavablara baxır…" },
     "{n} kişi gönderdi": { en: ["{n} person sent", "{n} people sent"], az: "{n} nəfər göndərdi" },
-    "Bunlar olmadı 😂": { en: "These didn't count 😂", az: "Bunlar olmadı 😂" },
+    "Bunlar olmadı": { en: "These didn't count", az: "Bunlar olmadı" },
     "Rastgele isim": { en: "Random name", az: "Təsadüfi ad" },
     "Yazmazsan bu komik isimle oynarsın.": {
         en: "Leave it and you'll play with this funny name.",
@@ -345,7 +332,7 @@ export const DICT = {
     Sen: { en: "You", az: "Sən" },
     "Kalan {s} sn": { en: "{s}s left", az: "{s} san qalıb" },
     "Bu sefer kazanan çıkmadı.": { en: "No winner this time.", az: "Bu dəfə qalib çıxmadı." },
-    "Sen kazandın! 🎉": { en: "You won! 🎉", az: "Sən qalib gəldin! 🎉" },
+    "Sen kazandın!": { en: "You won!", az: "Sən qalib gəldin!" },
     "İzliyorsun. Bir sonraki oyuna katılabilirsin.": {
         en: "You're watching. You can join the next game.",
         az: "İzləyirsən. Növbəti oyuna qoşula bilərsən.",
@@ -355,7 +342,7 @@ export const DICT = {
     "Yarış bitti": { en: "Race over", az: "Yarış bitdi" },
     "İlk bitiren: {name}": { en: "First home: {name}", az: "İlk bitirən: {name}" },
     "Hazır ol!": { en: "Get ready!", az: "Hazır ol!" },
-    "Bitirdin! 🎉": { en: "You finished! 🎉", az: "Bitirdin! 🎉" },
+    "Bitirdin!": { en: "You finished!", az: "Bitirdin!" },
     "SAĞA KAYDIR!": { en: "SWIPE RIGHT!", az: "SAĞA SÜRÜŞDÜR!" },
     "Atını koşturmak için soldan sağa kaydır": {
         en: "Swipe left to right to make your horse run",
@@ -448,11 +435,11 @@ export const DICT = {
         en: "The timer shows for 5 seconds, then count in your head. Hit STOP at exactly 10.00!",
         az: "Sayğac 5 saniyə görünür, sonra ağlında say. Düz 10,00-da DAYAN düyməsinə bas!",
     },
-    "Sayaç gizlendi, kafandan say! 🤫": { en: "Timer hidden, count in your head! 🤫", az: "Sayğac gizləndi, ağlında say! 🤫" },
+    "Sayaç gizlendi, kafandan say!": { en: "Timer hidden, count in your head!", az: "Sayğac gizləndi, ağlında say!" },
     "DUR!": { en: "STOP!", az: "DAYAN!" },
-    "Bastın! 🤞 Sonuç tur bitince gelecek.": {
-        en: "Pressed! 🤞 Results come when the round ends.",
-        az: "Basdın! 🤞 Nəticə tur bitəndə gələcək.",
+    "Bastın! Sonuç tur bitince gelecek.": {
+        en: "Pressed! Results come when the round ends.",
+        az: "Basdın! Nəticə tur bitəndə gələcək.",
     },
     "Senin zamanın": { en: "Your time", az: "Sənin vaxtın" },
     "Basmadın.": { en: "You didn't press.", az: "Basmadın." },
