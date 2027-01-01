@@ -5,7 +5,7 @@ import GroupFact from "./GroupFact";
 import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { useT } from "@/lib/i18n";
-import { SWIPE_GRACE_MS, ANSWER_GRACE_MS, RESULT_BUFFER_MS, GAME_MAX_PLAYERS, STEP_REVEAL_MS, isSoloGame, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
+import { SWIPE_GRACE_MS, ANSWER_GRACE_MS, RESULT_BUFFER_MS, GAME_MAX_PLAYERS, ROUND_RESULT_MS, STEP_REVEAL_MS, isSoloGame, newerState, stepCloses, stepOpens, type GameRound, type GameState, type MyPlayer } from "@/lib/game-types";
 import JoinSheet from "./JoinSheet";
 import RaceView from "./RaceView";
 import PrizeWheel from "./PrizeWheel";
@@ -16,11 +16,12 @@ import TenView from "./TenView";
 import WordsView from "./WordsView";
 import SnakeView from "./SnakeView";
 import CakeView from "./CakeView";
+import SongView from "./SongView";
 import { PlayerName } from "./shared";
 
 // Bar oyunları (lib/game.ts): grup dashboard'dan oyunu açınca herkesin ekranına
 // "Katıl" penceresi düşer. Katılan bir isim alır; grup challenge başlatınca (at yarışı, şans çarkı,
-// soru, kim daha yakın, tam 10 saniye, İsim Şehir, yılan, pasta kulesi) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
+// soru, kim daha yakın, tam 10 saniye, İsim Şehir, yılan, pasta kulesi, Şarkıyı Bil) katılanların ekranında oyun açılır. Oyun yokken hiç yer kaplamaz.
 
 const ME_KEY = "istekyap:oyuncu";
 const DISMISS_KEY = "istekyap:oyun-sonra";
@@ -61,6 +62,8 @@ const FALLBACK_POLL_MS = 8_000;
 // Turun bir sonraki önemli anı (soru açılışından az önce, soru kapanışından az sonra, bitiş):
 // telefon o an kendisi sorar. Aynı sunucudaki okumalar birleşir.
 function nextMoment(round: GameRound, serverNow: number): number | null {
+    // Şarkıyı Bil'de süreyi grup tutar, her adım canlı sinyalle gelir
+    if (round.song) return null;
     const starts = Date.parse(round.startsAt);
     const moments: number[] = [];
     const match = round.quiz ?? round.closest;
@@ -241,8 +244,10 @@ export default function GameHub() {
     const myself = joined;
     const showSheet = !full && (sheet || (!joined && dismissed !== session.id));
 
+    // Şarkıyı Bil'i kazanan, şarkısını seçene kadar ekranı kaybetmesin
+    const choosing = !!round?.song && round.song.pick === undefined && !!joined && round.winner?.id === joined.id;
     const recent =
-        !!round?.finishedAt && state.now - Date.parse(round.finishedAt) < AUTO_RESULT_MS;
+        !!round?.finishedAt && state.now - Date.parse(round.finishedAt) < (choosing ? ROUND_RESULT_MS : AUTO_RESULT_MS);
     const showRound =
         !!round &&
         closedRound !== round.id &&
@@ -286,6 +291,8 @@ export default function GameHub() {
                       ? t("Yılan")
                       : k === "cake"
                         ? t("Pasta Kulesi")
+                      : k === "song"
+                        ? t("Şarkıyı Bil")
                         : round?.quiz?.majority
                           ? t("Çoğunluk Ne Dedi?")
                           : round?.quiz?.math
@@ -457,6 +464,18 @@ export default function GameHub() {
                             me={joined}
                             offset={clock.offset}
                             onClose={closeRound}
+                        />
+                    )}
+                    {round.kind === "song" && (
+                        <SongView
+                            key={round.id}
+                            round={round}
+                            players={session.players}
+                            me={joined}
+                            offset={clock.offset}
+                            onClock={onClock}
+                            onClose={closeRound}
+                            onPicked={() => void load(Date.now())}
                         />
                     )}
                     {round.kind === "words" && (

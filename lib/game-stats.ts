@@ -120,6 +120,9 @@ export function gameStats(rows: GameRows, inRange: (iso: string) => boolean): Ga
         if (r.kind === "ten" && typeof best?.guess === "number") result = seconds(best.guess);
         if (r.kind === "snake" && best) result = `${best.score} puan`;
         if (r.kind === "cake" && best) result = `${best.score} kat`;
+        if (r.kind === "song" && winner) {
+            result = `${entries.filter((e) => e.player_id === winner.player_id).length} şarkı bildi`;
+        }
 
         games.push({
             id: r.id,

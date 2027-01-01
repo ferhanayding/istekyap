@@ -45,12 +45,14 @@ export const WORD_MAX = 24;
 export const WORD_CATEGORIES = ["isim", "sehir", "hayvan", "bitki"] as const;
 export type WordCategory = (typeof WORD_CATEGORIES)[number];
 export type Words = Partial<Record<WordCategory, string>>;
+/** Şarkıyı Bil: bir oyundaki şarkı sayısı */
+export const SONG_COUNT = 3;
 /** Şans çarkı: dönmeye başlamadan bekleme ve dönme süresi */
 export const WHEEL_DELAY_MS = 1_500;
 export const WHEEL_SPIN_MS = 7_000;
 
 /** Bütün oyunlar. Dashboard API'si de bu listeyi kabul eder: yeni oyun sadece buraya eklenir. */
-export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words", "snake", "cake"] as const;
+export const GAME_KINDS = ["race", "wheel", "quiz", "closest", "ten", "words", "snake", "cake", "song"] as const;
 export type GameKind = (typeof GAME_KINDS)[number];
 /** Telefonun içinde dönen oyunlar: herkes kendi başına oynar, sonunu bir kere gönderir */
 export const isSoloGame = (kind?: GameKind): kind is "snake" | "cake" => kind === "snake" || kind === "cake";
@@ -88,12 +90,34 @@ export type GameRound = {
     snake?: { board: SnakeResult[] };
     /** Pasta Kulesi: kulesi devrilenler, kat sayısına göre sıralı (oyun sürerken de gelir) */
     cake?: { board: CakeResult[] };
+    song?: SongRound;
 };
 
 /** ms: kaç saniye hayatta kaldı, end: neden bitti */
 export type SnakeResult = { id: string; points: number; ms: number; end: SnakeEnd };
 /** slip: katların toplam kayması (mm), eşit katta az olan önde */
 export type CakeResult = { id: string; floors: number; slip: number; end: CakeEnd };
+
+/** Şarkıyı Bil: points bilinen şarkı, ms bildiklerinde geçen toplam süre (eşit puanda az olan önde) */
+export type SongResult = { id: string; points: number; ms: number };
+export type SongStep = {
+    startsAt: string;
+    /** Grup şarkıyı bitirdi. O ana kadar adı telefonlara gitmez, sadece dashboard görür. */
+    endedAt: string | null;
+    name?: string;
+    artists?: string;
+    cover?: string | null;
+    /** Bilenler, ilk bilen başta */
+    known: { id: string; ms: number }[];
+};
+export type SongRound = {
+    total: number;
+    /** Şimdiye kadar başlatılan şarkılar */
+    steps: SongStep[];
+    board: SongResult[];
+    /** Kazananın çalınmasını istediği şarkı (steps'teki sırası) */
+    pick?: number;
+};
 
 /** İsim Şehir. Yazılanlar ve puanlar sadece tur bitince herkese gider. */
 export type WordsRound = {

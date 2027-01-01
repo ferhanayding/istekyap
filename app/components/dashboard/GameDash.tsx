@@ -1,6 +1,8 @@
 "use client";
 
 import PrizePanel from "./PrizePanel";
+import SongPicker from "./SongPicker";
+import SongRoundDash from "./SongRoundDash";
 import PrizeWheel from "../game/PrizeWheel";
 import Ranking from "../game/Ranking";
 import { millimetres } from "../game/shared";
@@ -40,6 +42,7 @@ const KIND_LABEL: Record<GameKind, string> = {
     words: "İsim Şehir",
     snake: "Yılan",
     cake: "Pasta Kulesi",
+    song: "Şarkıyı Bil",
 };
 
 // Dashboard'da seçilen oyunlar. Instagram sunucuda bir soru maçı (kind: quiz) ama burada kendi
@@ -102,6 +105,11 @@ const QUESTION_GAMES: GameCard[] = [
     },
 ];
 const WORD_GAMES: GameCard[] = [
+    {
+        id: "song",
+        name: "Şarkıyı Bil",
+        about: "Listeden bir şarkı seçip bir yerini çalarsınız, herkes adını yazmaya çalışır. Biri bilince bitirir, sıradakini seçersin. 3 şarkıda en çok bilen kazanır, eşitlikte daha hızlı bilen. Kazanan bu 3 şarkıdan birini çaldırır. Şarkıyı Playlist'te “çalıyor” yapma, cevap görünür.",
+    },
     {
         id: "words",
         name: "İsim Şehir",
@@ -254,7 +262,7 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
 
     const startsAt = round ? Date.parse(round.startsAt) : 0;
     const endsAt = round ? Date.parse(round.endsAt) : 0;
-    const counting = running && now > 0 && now < startsAt;
+    const counting = running && now > 0 && now < startsAt && !round?.song;
     const firstHome = round?.race?.progress.find((p) => p.finishedAt);
     const match: Match | undefined = round?.quiz ?? round?.closest;
     const stepIndex =
@@ -265,6 +273,8 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
             : 0;
     const step = match?.steps[stepIndex];
     const words = round?.words;
+    const song = round?.song;
+    const songStep = song?.steps[song.steps.length - 1];
     const closesAt = words ? Date.parse(words.closesAt) : 0;
     const reviewing = running && !!words && now >= closesAt;
     const asks = words?.review?.filter((w) => w.ask).length ?? 0;
@@ -370,6 +380,11 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                         <div className="mt-3 rounded-lg bg-raised p-3">
                             <p className="flex items-center gap-2 text-sm font-extrabold">
                                 {match?.majority ? "Çoğunluk Ne Dedi?" : match?.math ? "Matematik" : step?.notes ? "Instagram" : KIND_LABEL[round.kind]}
+                                {song && (
+                                    <span className="text-xs font-bold text-muted">
+                                        · Şarkı {song.steps.length}/{song.total}
+                                    </span>
+                                )}
                                 {match && (
                                     <span className="text-xs font-bold text-muted">
                                         · Soru {stepIndex + 1}/{match.total}
@@ -378,6 +393,12 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                 <span className="ml-auto text-xs font-bold text-muted">
                                     {round.status === "finished"
                                         ? "Bitti"
+                                        : song && songStep
+                                          ? songStep.endedAt
+                                              ? song.steps.length < song.total ? "Sıradakini seç" : "Sonuç hazırlanıyor"
+                                              : now < Date.parse(songStep.startsAt)
+                                                ? `Başlıyor: ${Math.max(1, Math.ceil((Date.parse(songStep.startsAt) - now) / 1000))}`
+                                                : `${Math.floor((now - Date.parse(songStep.startsAt)) / 1000)} sn oldu`
                                         : counting
                                           ? `Başlıyor: ${Math.max(1, Math.ceil((startsAt - now) / 1000))}`
                                           : words && !reviewing
@@ -419,6 +440,10 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                         </li>
                                     ))}
                                 </ol>
+                            )}
+
+                            {song && (
+                                <SongRoundDash round={round} players={byId} now={now} busy={busy} name={name} act={act} />
                             )}
 
                             {words && (
@@ -595,8 +620,8 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                 <div className="mt-1 grid grid-cols-3 gap-1.5 sm:grid-cols-5">{MOVE_GAMES.map(gameTile)}</div>
                                 <p className="mt-3 text-[11px] font-bold text-muted">Sorulu oyunlar</p>
                                 <div className="mt-1 grid grid-cols-3 gap-1.5 sm:grid-cols-5">{QUESTION_GAMES.map(gameTile)}</div>
-                                <p className="mt-3 text-[11px] font-bold text-muted">Kelime oyunu</p>
-                                <div className="mt-1 grid grid-cols-1 gap-1.5">{WORD_GAMES.map(gameTile)}</div>
+                                <p className="mt-3 text-[11px] font-bold text-muted">Yazmalı oyunlar</p>
+                                <div className="mt-1 grid grid-cols-2 gap-1.5">{WORD_GAMES.map(gameTile)}</div>
                             </div>
 
                             <div className="mt-3 rounded-xl bg-raised p-3">
@@ -634,15 +659,23 @@ export default function GameDash({ nightOpen, onDirty }: { nightOpen: boolean; o
                                     </>
                                 )}
 
-                                <button
-                                    type="button"
-                                    disabled={busy || !ready}
-                                    onClick={startPicked}
-                                    className={`${btn} mt-3 h-12 w-full bg-accent text-base text-on-accent`}
-                                >
-                                    Başlat: {game.name}
-                                    {hasQuestions ? ` · ${count} soru` : ""}
-                                </button>
+                                {picked === "song" ? (
+                                    <SongPicker
+                                        disabled={busy || !ready}
+                                        label="Başlat"
+                                        onStart={(id) => act({ action: "start", kind: "song", song: id })}
+                                    />
+                                ) : (
+                                    <button
+                                        type="button"
+                                        disabled={busy || !ready}
+                                        onClick={startPicked}
+                                        className={`${btn} mt-3 h-12 w-full bg-accent text-base text-on-accent`}
+                                    >
+                                        Başlat: {game.name}
+                                        {hasQuestions ? ` · ${count} soru` : ""}
+                                    </button>
+                                )}
                                 {!ready && (
                                     <p className="mt-2 text-center text-xs font-bold text-ink">
                                         {needPlayers === 2

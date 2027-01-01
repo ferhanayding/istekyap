@@ -6,17 +6,22 @@ import {
     cancelRound,
     closeSession,
     decideWord,
+    endSong,
     getGameState,
     isGameTableMissing,
+    nextSong,
     openSession,
     startRound,
     usedQuestions,
+    type SongPick,
 } from "@/lib/game";
 import { QUESTIONS } from "@/lib/game-questions";
 import { GUESSES } from "@/lib/game-guesses";
 import { GAME_KINDS, MATCH_SIZES, WORD_CATEGORIES, WORD_MAX } from "@/lib/game-types";
 import { INSTA_CATEGORIES } from "@/lib/game-insta";
 import { sharedRead } from "@/lib/shared-read";
+import { getPlaylist } from "@/lib/playlist";
+import { similarTitles } from "@/lib/song-guess";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const NEED_SQL = "Önce Supabase'de supabase/oyunlar.sql çalıştırılmalı.";
@@ -26,6 +31,16 @@ const usedRead = sharedRead(() => Promise.all([usedQuestions("quiz"), usedQuesti
     ttl: 10_000,
     staleMs: 10 * 60_000,
 });
+
+// Şarkıyı Bil: seçilen şarkı repertuvardan gelir, adı benzeyenler yanına yazılır
+async function songFrom(id: unknown): Promise<SongPick> {
+    const { tracks } = await getPlaylist();
+    const track = tracks.find((t) => t.id === id);
+    if (!track) throw new GameError("Önce bir şarkı seç.");
+    const { name, artists, cover } = track;
+    const rivals = similarTitles(name, tracks.map((t) => t.name));
+    return { id: track.id, name, artists, cover, rivals };
+}
 
 // Dashboard → Oyunlar: durum (cevaplar dahil), sorulmamış soru sayıları
 export async function GET() {
@@ -81,7 +96,18 @@ export async function POST(req: NextRequest) {
                     insta: INSTA_CATEGORIES.includes(body.insta) ? body.insta : undefined,
                     majority: body.majority === true,
                     math: body.math === true,
+                    song: body.kind === "song" ? await songFrom(body.song) : undefined,
                 });
+                break;
+            // Şarkıyı Bil: sıradaki şarkı, çalan şarkıyı bitir
+            case "song-next":
+                await nextSong(await songFrom(body.song));
+                break;
+            case "song-end":
+                if (!Number.isInteger(body.step)) {
+                    return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
+                }
+                await endSong(body.step);
                 break;
             // İsim Şehir: kelimeye olur / olmaz, sonucu açıkla
             case "word":

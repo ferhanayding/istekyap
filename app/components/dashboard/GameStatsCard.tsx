@@ -17,6 +17,7 @@ const KINDS: Record<string, string> = {
     snake: "Yılan",
     cake: "Pasta Kulesi",
     math: "Matematik",
+    song: "Şarkıyı Bil",
     tug: "Halat çekme",
 };
 const kindName = (kind: string) => KINDS[kind] ?? kind;

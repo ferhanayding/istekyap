@@ -14,6 +14,8 @@ import { lookupTdk } from "@/lib/tdk";
 import { SHOW_BAND, hasBandName } from "@/lib/brand";
 import { answerSlots, placeAnswer, shuffle } from "@/lib/answer-slots";
 import { mathQuestions } from "@/lib/game-math";
+import { isSongGuess } from "@/lib/song-guess";
+import { songTitle } from "@/lib/song-title";
 import { CAKE_COUNTDOWN_MS, CAKE_END, CAKE_MAX_MS, floorsOf, replayCake, type CakeEnd } from "@/lib/cake";
 import { SNAKE_COUNTDOWN_MS, SNAKE_END, SNAKE_MAX_MS, replaySnake, snakeSeed, type SnakeEnd } from "@/lib/snake";
 import {
@@ -43,6 +45,7 @@ import {
     RACE_GOAL,
     RACE_MAX_MS,
     ROUND_RESULT_MS,
+    SONG_COUNT,
     WHEEL_DELAY_MS,
     WHEEL_SPIN_MS,
     cleanName,
@@ -57,6 +60,8 @@ import {
     type MyPlayer,
     type SnakeResult,
     type CakeResult,
+    type SongResult,
+    type SongRound,
     isSoloGame,
     type WordCategory,
     type WordReview,
@@ -90,7 +95,13 @@ type StepData = {
     unit?: string;
     notes?: string[];
 };
+/** Şarkıyı Bil'de sorulan şarkı. rivals: listede adı benzeyenler (lib/song-guess.ts) */
+export type SongPick = { id: string; name: string; artists: string; cover: string | null; rivals: string[] };
+type SongData = SongPick & { startsAt: string; endedAt: string | null };
 type RoundData = {
+    /** Şarkıyı Bil: başlatılan şarkılar ve kazananın istediği */
+    songs?: SongData[];
+    pick?: number;
     majority?: boolean;
     math?: boolean;
     goal?: number;
@@ -222,6 +233,8 @@ async function rows(fresh = false) {
     return (await rowsRead.get(fresh ? { since: Date.now(), strict: true } : {})).value;
 }
 
+const SONG_RESULT_MS = 10 * 60_000;
+
 async function readRows() {
     // Oturum ve son turu tek istekte gelir
     const s = await db
@@ -244,11 +257,13 @@ async function readRows() {
         // Son tur kaldırıldığında daha eski kazananı ve ödülü yeniden gösterme.
         const last = row.game_rounds[0] ?? null;
         round = last?.status === "cancelled" ? null : last;
-        // Çoktan biten challenge'ın sonucu artık gösterilmez
+        // Çoktan biten challenge'ın sonucu artık gösterilmez. Kazananın istediği şarkı dashboard'da
+        // daha uzun durur: grup onu çalana kadar kaybolmasın
         if (
             round?.status === "finished" &&
             round.finished_at &&
-            (await gameNow()) - Math.max(ms(round.finished_at), round.prize?.start ?? 0) > ROUND_RESULT_MS
+            (await gameNow()) - Math.max(ms(round.finished_at), round.prize?.start ?? 0) >
+                (round.kind === "song" ? SONG_RESULT_MS : ROUND_RESULT_MS)
         ) {
             round = null;
         }
@@ -289,13 +304,14 @@ async function playersOf(sessionId: string): Promise<PlayerRow[]> {
 // oyunlar bozulmasın. Maçta oyuncu başına soru sayısı kadar satır olur.
 async function entriesOf(roundId: string, kind?: GameKind): Promise<EntryRow[]> {
     const cols = "player_id, score, choice, answered_at, finished_at";
-    const extra = kind === "quiz" ? ", step" : kind === "closest" ? ", guess, step" : kind === "ten" || isSoloGame(kind) ? ", guess" : kind === "words" ? ", words" : "";
+    const extra = kind === "quiz" ? ", step" : kind === "closest" || kind === "song" ? ", guess, step" : kind === "ten" || isSoloGame(kind) ? ", guess" : kind === "words" ? ", words" : "";
     // Uzun maçları sunucunun sayfa sınırına takılmadan oku.
     const entries: EntryRow[] = [];
-    const page = isMatch(kind) ? 900 : GAME_MAX_PLAYERS + 10;
+    const stepped = isMatch(kind) || kind === "song";
+    const page = stepped ? 900 : GAME_MAX_PLAYERS + 10;
     for (;;) {
         let query = db.from("game_entries").select(cols + extra).eq("round_id", roundId);
-        if (isMatch(kind)) query = query.order("step");
+        if (stepped) query = query.order("step");
         const { data, error } = await query.order("player_id").range(entries.length, entries.length + page - 1);
         if (error) throw error;
         entries.push(...((data ?? []) as unknown as EntryRow[]));
@@ -342,6 +358,19 @@ function cakeBoard(entries: EntryRow[]): CakeResult[] {
                 b.score - a.score || (a.guess ?? 0) - (b.guess ?? 0) || ms(a.answered_at!) - ms(b.answered_at!)
         )
         .map((e) => ({ id: e.player_id, floors: e.score, slip: e.guess ?? 0, end: (e.choice ?? 0) as CakeEnd }));
+}
+
+// Şarkıyı Bil: sadece bilenlerin satırı var (step şarkının sırası, guess kaç ms'de bildiği).
+// Önce bilinen şarkı sayısı, eşitlikte bildiklerinde geçen toplam süre.
+function songBoard(entries: EntryRow[]): SongResult[] {
+    const board = new Map<string, SongResult>();
+    for (const e of entries) {
+        const s = board.get(e.player_id) ?? { id: e.player_id, points: 0, ms: 0 };
+        s.points += 1;
+        s.ms += e.guess ?? 0;
+        board.set(e.player_id, s);
+    }
+    return [...board.values()].sort((a, b) => b.points - a.points || a.ms - b.ms);
 }
 
 // Beraberlikte en çok oy alan tüm şıklar puan getirir. Boş turda kazanan yok.
@@ -395,6 +424,7 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
         return best && best.taps > 0 ? best.id : null;
     }
     if (round.kind === "ten") return rankGuesses(d.value ?? 0, ms(round.starts_at), entries)[0]?.id ?? null;
+    if (round.kind === "song") return songBoard(entries)[0]?.id ?? null;
     if (round.kind === "cake") {
         const top = cakeBoard(entries)[0];
         return top && top.floors > 0 ? top.id : null;
@@ -404,11 +434,12 @@ function pickWinner(round: RoundRow, entries: EntryRow[]): string | null {
 }
 
 // Süresi dolan challenge'ı bitirir; durumu çeviren tek istek canlı sinyali gönderir.
-// announce: süreyi bekleme (İsim Şehir'in sonucu açıklandı; yılanda, pastada herkes bitirdi)
+// announce: süreyi bekleme (İsim Şehir'in sonucu açıklandı, Şarkıyı Bil'in son şarkısı bitti; yılanda,
+// pastada herkes bitirdi)
 async function settle(round: RoundRow, announce = false): Promise<RoundRow | null> {
     if (round.status !== "running") return round;
-    // İsim Şehir kendiliğinden bitmez, grubun düğmesini bekler
-    if (round.kind === "words" && !announce) return round;
+    // İsim Şehir ve Şarkıyı Bil kendiliğinden bitmez, grubun düğmesini bekler
+    if ((round.kind === "words" || round.kind === "song") && !announce) return round;
     const now = await gameNow();
     const grace = round.kind === "race" || isSoloGame(round.kind) ? SWIPE_GRACE_MS
         : round.kind === "wheel" ? 0 : ANSWER_GRACE_MS;
@@ -686,6 +717,127 @@ export async function announceWords(): Promise<void> {
     await settle(r.round, true);
 }
 
+// ---- Şarkıyı Bil ----
+// Süreyi grup tutar: şarkıyı dashboard'dan seçip başlatır, biri bilince bitirir, sonrakini seçer.
+// Üçüncü şarkı bitince kazanan çıkar. ends_at bu oyunda kullanılmaz.
+function toSongs(row: RoundRow, entries: EntryRow[], reveal: boolean): SongRound {
+    return {
+        total: SONG_COUNT,
+        steps: (row.data.songs ?? []).map((s, i) => ({
+            startsAt: s.startsAt,
+            endedAt: s.endedAt,
+            // Cevap şarkı bitmeden telefonlara gitmez
+            ...(s.endedAt || reveal ? { name: songTitle(s.name), artists: s.artists, cover: s.cover } : {}),
+            known: entries
+                .filter((e) => e.step === i)
+                .map((e) => ({ id: e.player_id, ms: e.guess ?? 0 }))
+                .sort((a, b) => a.ms - b.ms),
+        })),
+        board: songBoard(entries),
+        pick: row.data.pick,
+    };
+}
+
+async function runningSongs(): Promise<{ round: RoundRow; songs: SongData[] }> {
+    const { round } = await rows(true);
+    if (!round || round.kind !== "song" || round.status !== "running") throw new GameError("Bu oyun bitti.");
+    return { round, songs: round.data.songs ?? [] };
+}
+
+async function saveSongs(round: RoundRow, data: RoundData): Promise<RoundRow> {
+    const { data: saved, error } = await db
+        .from("game_rounds")
+        .update({ data })
+        .eq("id", round.id)
+        .eq("status", "running")
+        .select("*")
+        .maybeSingle();
+    if (error) throw error;
+    if (!saved) throw new GameError("Bu oyun bitti.");
+    clearGameCache();
+    notifyLive("game");
+    return saved as RoundRow;
+}
+
+// Dashboard: sıradaki şarkıyı başlat
+export async function nextSong(song: SongPick): Promise<void> {
+    const { round, songs } = await runningSongs();
+    if (songs.some((s) => !s.endedAt)) throw new GameError("Önce çalan şarkıyı bitir.");
+    if (songs.length >= SONG_COUNT) throw new GameError("Şarkılar bitti.");
+    if (songs.some((s) => s.id === song.id)) throw new GameError("Bu şarkı bu oyunda soruldu, başka şarkı seç.");
+    const startsAt = new Date((await gameNow()) + COUNTDOWN_MS).toISOString();
+    await saveSongs(round, { ...round.data, songs: [...songs, { ...song, startsAt, endedAt: null }] });
+}
+
+// Dashboard: çalan şarkıyı bitir (cevap herkese görünür). Son şarkıysa kazanan çıkar.
+// step: iki kişi aynı anda basarsa sonraki şarkı bitmesin
+export async function endSong(step: number): Promise<void> {
+    const { round, songs } = await runningSongs();
+    if (step !== songs.length - 1) return;
+    let current = round;
+    if (!songs[step].endedAt) {
+        const now = await gameNow();
+        if (now < ms(songs[step].startsAt)) throw new GameError("Şarkı daha başlamadı.");
+        const endedAt = new Date(now).toISOString();
+        current = await saveSongs(round, {
+            ...round.data,
+            songs: songs.map((s, i) => (i === step ? { ...s, endedAt } : s)),
+        });
+    }
+    if (songs.length < SONG_COUNT) return;
+    // Son anda gelen cevapların yazılması bitsin
+    await new Promise((r) => setTimeout(r, ANSWER_GRACE_MS + RESULT_BUFFER_MS));
+    await settle(current, true);
+}
+
+/** Yazılan ad doğruysa kaç ms'de bildiği, yanlışsa null. Yanlış tahmin kaydedilmez, yeniden denenir. */
+export async function answerSong(deviceId: string, roundId: string, step: number, text: string): Promise<number | null> {
+    const { session, round } = await rows();
+    const song = round?.data.songs?.[step];
+    if (!session || !round || round.id !== roundId || round.kind !== "song" || round.status !== "running" || !song) {
+        throw new GameError("Bu şarkı bitti.");
+    }
+    const now = await gameNow();
+    if (now < ms(song.startsAt)) throw new GameError("Şarkı daha başlamadı.");
+    if (song.endedAt && now > ms(song.endedAt) + ANSWER_GRACE_MS) throw new GameError("Bu şarkı bitti.");
+    const playerId = await joinedPlayer(session.id, deviceId);
+    if (!isSongGuess(text, song)) return null;
+
+    const took = Math.round(now - ms(song.startsAt));
+    const { error } = await db.from("game_entries").insert({
+        round_id: roundId,
+        device_id: deviceId,
+        player_id: playerId,
+        step,
+        score: 1,
+        guess: took,
+        answered_at: new Date(now).toISOString(),
+    });
+    // 23505: zaten bilmişti, ilk süresi geçerli
+    if (error && error.code !== "23505") throw error;
+    return took;
+}
+
+// Kazanan: sorulan şarkılardan hangisi çalınsın (sonuç ekrandayken değiştirebilir)
+export async function pickSong(deviceId: string, roundId: string, pick: number): Promise<void> {
+    const { session, round } = await rows(true);
+    if (!session || !round || round.id !== roundId || round.kind !== "song" || round.status !== "finished") {
+        throw new GameError("Bu oyun bitti.");
+    }
+    if ((await joinedPlayer(session.id, deviceId)) !== round.winner_player_id) {
+        throw new GameError("Şarkıyı sadece kazanan seçebilir.");
+    }
+    if (pick < 0 || pick >= (round.data.songs?.length ?? 0)) throw new GameError("Geçersiz istek.");
+    const { error } = await db
+        .from("game_rounds")
+        .update({ data: { ...round.data, pick } })
+        .eq("id", round.id)
+        .eq("status", "finished");
+    if (error) throw error;
+    clearGameCache();
+    notifyLive("game");
+}
+
 function toRound(
     row: RoundRow,
     entries: EntryRow[],
@@ -730,6 +882,7 @@ function toRound(
             if (ranked.length > 3) round.ten.worst = ranked[ranked.length - 1];
         }
     }
+    if (row.kind === "song") round.song = toSongs(row, entries, reveal);
     if (row.kind === "snake") round.snake = { board: snakeBoard(entries) };
     if (row.kind === "cake") round.cake = { board: cakeBoard(entries) };
     if (row.kind === "wheel") {
@@ -864,8 +1017,8 @@ export async function cancelRound(): Promise<void> {
 export async function startRound(
     kind: GameKind,
     // Soru maçının çeşitleri: Instagram, çoğunluk, matematik; hiçbiri yoksa soru listesi
-    { count = 1, insta, majority = false, math = false }:
-        { count?: number; insta?: InstaCategory; majority?: boolean; math?: boolean } = {}
+    { count = 1, insta, majority = false, math = false, song }:
+        { count?: number; insta?: InstaCategory; majority?: boolean; math?: boolean; song?: SongPick } = {}
 ): Promise<void> {
     const r = await rows(true);
     if (!r.session) throw new GameError("Önce oyunu aç.");
@@ -896,7 +1049,12 @@ export async function startRound(
     if (majority && (kind !== "quiz" || insta || math || players.length < 2)) {
         throw new GameError("Çoğunluk Ne Dedi? için en az 2 kişi gerekli.");
     }
-    if (kind === "race") {
+    if (kind === "song") {
+        if (!song) throw new GameError("Önce bir şarkı seç.");
+        startsAt = now + COUNTDOWN_MS;
+        endsAt = startsAt + 60 * 60_000;
+        data = { songs: [{ ...song, startsAt: new Date(startsAt).toISOString(), endedAt: null }] };
+    } else if (kind === "race") {
         data = { goal: RACE_GOAL };
         startsAt = now + COUNTDOWN_MS;
         endsAt = startsAt + RACE_MAX_MS;

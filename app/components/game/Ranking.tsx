@@ -36,6 +36,13 @@ function rankingOf(round: GameRound, t: T): Row[] {
             note: t("kayma {mm} mm", { mm: millimetres(x.slip) }),
         }));
     }
+    if (round.song) {
+        return round.song.board.map((x) => ({
+            id: x.id,
+            value: t("{n} puan", { n: x.points }),
+            note: secs(x.ms),
+        }));
+    }
     if (round.ten) {
         return (round.ten.top ?? []).map((x) => ({
             id: x.id,
