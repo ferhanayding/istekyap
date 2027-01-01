@@ -25,7 +25,7 @@ export function useServerNow(offset: number, everyMs = 100): number {
 export const millimetres = (slip: number) => slip.toFixed(1).replace(".", ",");
 
 // Bu telefonun sahibi her ekranda sitenin yeşiliyle görünür (kimseye yeşil verilmez: lib/game.ts)
-export const ME_COLOR = "var(--color-accent)";
+export const ME_COLOR = "var(--color-ok)";
 
 export function PlayerName({ player, me = false }: { player: Pick<GamePlayer, "name" | "color">; me?: boolean }) {
     const color = me ? ME_COLOR : player.color;
@@ -54,7 +54,7 @@ export function PlayerRow({
     const t = useT();
     return (
         <li
-            className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${mine ? "bg-accent text-on-accent" : "text-ink"}`}
+            className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${mine ? "bg-ok text-on-accent" : "text-ink"}`}
         >
             <span className={`w-6 shrink-0 text-center text-xs font-extrabold tabular-nums ${mine ? "" : "text-faint"}`}>
                 {lead}
@@ -157,34 +157,34 @@ export function RoundShell({
                 <div
                     key={flash}
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 animate-[correct-flash_1.8s_ease-out_forwards] bg-accent opacity-0"
+                    className="pointer-events-none absolute inset-0 animate-[correct-flash_1.8s_ease-out_forwards] bg-ok opacity-0"
                 />
             )}
             <div className="relative flex h-full w-full max-w-[480px] flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
                 <div className="flex shrink-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-accent">
+                        <p className="truncate text-[13px] font-bold text-accent">
                             🍻 {GAME_TITLE}
                         </p>
-                        <h2 className="truncate text-lg font-extrabold tracking-tight">{title}</h2>
+                        <h2 className="truncate font-display text-[28px] font-extrabold leading-tight">{title}</h2>
                     </div>
                     {badge}
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label={t("Kapat")}
-                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-raised text-muted transition hover:bg-line"
+                        className="-mr-2 flex size-11 shrink-0 items-center justify-center text-muted transition hover:text-ink"
                     >
-                        <X size={17} />
+                        <X size={22} />
                     </button>
                 </div>
 
                 {winner !== undefined && (
                     <div className="mt-3 shrink-0 animate-[mini-in_0.3s_ease-out] rounded-2xl border border-accent/30 bg-accent/10 p-3 text-center motion-reduce:animate-none">
-                        <p className="text-xs font-bold uppercase tracking-widest text-accent">{t("Kazanan")}</p>
+                        <p className="font-display text-[17px] font-semibold text-accent">{t("Kazanan")}</p>
                         {winner ? (
                             <p
-                                className="mt-1 truncate text-2xl font-extrabold"
+                                className="mt-1 truncate font-display text-[32px] font-extrabold leading-tight"
                                 style={{ color: meWon ? ME_COLOR : winner.color }}
                             >
                                 🏆 {winner.name}

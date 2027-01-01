@@ -143,7 +143,7 @@ export function ToastProvider({
                             t.onClick?.();
                             dismiss(t.id);
                         }}
-                        className={`pointer-events-auto flex w-full animate-[toast-in_0.25s_ease-out] items-center gap-2.5 rounded-2xl border px-4 py-3 text-left text-sm font-bold shadow-lg motion-reduce:animate-none ${STYLE[t.tone].box}`}
+                        className={`pointer-events-auto flex w-full animate-[toast-in_0.25s_ease-out] items-center gap-2.5 rounded-md border px-4 py-3 text-left text-[15px] font-bold shadow-lg motion-reduce:animate-none ${STYLE[t.tone].box}`}
                     >
                         {t.icon ?? STYLE[t.tone].icon}
                         <span className="min-w-0 flex-1">{translateServer(lang, t.text)}</span>

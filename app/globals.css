@@ -1,24 +1,47 @@
 @import "tailwindcss";
 
 /*
- * İstekYap renkleri. Bütün site sadece bunları kullanır:
- *  - page/surface/raised: zemin, kart, kartın içindeki kutu
- *  - ink/muted/faint: yazı (hepsi koyu zeminde WCAG AA'yı geçer, en düşük 4.7:1)
- *  - accent: tek vurgu rengi (nane). Ana buton, "çalıyor", sözler, seçili/aktif şeyler
- *  - danger: sadece hata, reddetme, silme, beğenmeme
- * Koyu ve sıcak: barın loş ışığında göz almaz.
+ * İstekYap: konser afişi ve basılı setlist, loş bar ışığında. Bütün site sadece bunları kullanır:
+ *  - page/surface/raised/line: zemin, kutu, kutunun içindeki kutu, ince çizgi
+ *  - ink/muted/faint: yazı (en düşük kontrast 5:1)
+ *  - accent: tek vurgu rengi (kehribar). Bilet, ana buton, "çalıyor", seçili/aktif şeyler
+ *  - ok: sadece oyunlarda "doğru" ve kendi satırın
+ *  - danger: sadece hata, reddetme, silme
+ * Yazılar: display = afiş başlığı ve butonlar, mono = şarkı listesi ve sayılar, sans = metin.
  */
 @theme {
-  --color-page: #121110;
-  --color-surface: #1a1916;
-  --color-raised: #26241f;
-  --color-line: #332f29;
-  --color-ink: #f3eee5;
-  --color-muted: #b5aea2;
-  --color-faint: #948d82;
-  --color-accent: #6edba6;
-  --color-on-accent: #05200f;
-  --color-danger: #f27a64;
+  --color-page: #111110;
+  --color-surface: #181715;
+  --color-raised: #201f1c;
+  --color-line: #262522;
+  --color-ink: #f2efe9;
+  --color-muted: #9b968c;
+  --color-faint: #9b968c;
+  --color-accent: #e08a2e;
+  --color-on-accent: #111110;
+  --color-ok: #8fbf7f;
+  --color-danger: #f0685a;
+
+  /* Basılı kâğıt gibi: köşeler neredeyse düz */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 6px;
+}
+
+@theme inline {
+  --font-display: var(--yazi-afis), sans-serif;
+  --font-mono: var(--yazi-liste), ui-monospace, monospace;
+  --font-sans: var(--yazi-metin), sans-serif;
+}
+
+/* Biletin koparma yeri: kesik çizginin iki ucunda yarım delik */
+.ticket-notch {
+  mask:
+    radial-gradient(circle 8px at calc(100% - 96px) 0, #0000 97%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle 8px at calc(100% - 96px) 100%, #0000 97%, #000) 0 100% / 100% 51% no-repeat;
 }
 
 /* Site her yerde koyu: telefonda sayfa sonunda esneyince beyaz görünmesin */
@@ -33,6 +56,14 @@ html {
 :focus-visible:not(input, textarea, select) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Basılabilen her şeyde fare el işaretine döner */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 ::selection {

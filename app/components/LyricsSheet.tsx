@@ -10,11 +10,16 @@ import {
     type ComponentType,
     type ReactNode,
 } from "react";
-import { Mic, X } from "lucide-react";
+import { Bookmark, X } from "lucide-react";
 import { lyricsUrl } from "@/lib/lyrics";
+import { fold } from "@/lib/fold";
 import { useT } from "@/lib/i18n";
+import { toggleSaved, useSavedSongs } from "@/lib/saved-songs";
+import { songTitle } from "@/lib/song-title";
+import { useSystem } from "@/lib/system-context";
 
-type Song = { name: string; artists: string };
+/** id: repertuvardaki şarkı, "Sonraki sahneye kaydet" çıkar */
+type Song = { id?: string; name: string; artists: string };
 type State =
     | { status: "loading" }
     | { status: "ok"; title: string; artist: string; lyrics: string }
@@ -23,7 +28,7 @@ type State =
 
 // Dashboard'un eklediği parçalar (ziyaretçi sayfasına hiç yüklenmez):
 //   Extra: "Sözler" butonunun yanında (not butonu) · Top: sözlerin üstünde sabit (not)
-type Slot = ComponentType<Song>;
+type Slot = ComponentType<Pick<Song, "name" | "artists">>;
 type Ctx = { open: (song: Song) => void; Extra?: Slot };
 
 const LyricsContext = createContext<Ctx>({ open: () => {} });
@@ -31,8 +36,9 @@ const LyricsContext = createContext<Ctx>({ open: () => {} });
 // Sayfanın herhangi bir yerinden sözleri açar
 export const useLyrics = () => useContext(LyricsContext).open;
 
-// Her yerde aynı: ince, küçük, nane zeminli "Sözler" butonu
+// Her yerde aynı: koyu zeminli "Sözler" butonu
 export function LyricsButton({
+    id,
     name,
     artists,
     onOpen,
@@ -45,10 +51,10 @@ export function LyricsButton({
             type="button"
             onClick={() => {
                 onOpen?.();
-                open({ name, artists });
+                open({ id, name, artists });
             }}
-            aria-label={t("{name} şarkısının sözlerini aç", { name })}
-            className={`relative h-9 shrink-0 rounded-full bg-accent/15 px-3 text-[13px] font-bold leading-none text-accent transition hover:bg-accent/25 ${className}`}
+            aria-label={t("{name} şarkısının sözlerini aç", { name: songTitle(name) })}
+            className={`relative h-9 shrink-0 rounded-md bg-line px-3 font-display text-[17px] font-semibold leading-none text-ink transition after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-raised active:scale-95 ${className}`}
         >
             {t("Sözler")}
         </button>
@@ -162,14 +168,16 @@ function LyricsSheet({
         };
     }, [onClose]);
 
-    const title = state.status === "ok" ? state.title : song.name;
-    const artist = state.status === "ok" ? state.artist : song.artists;
+    const title = songTitle(state.status === "ok" ? state.title : song.name);
+    // Söz sitesinin yazımı ("Tnk") yerine bizimki ("TNK"); başka sanatçıysa onunki görünür
+    const artist =
+        state.status === "ok" && fold(state.artist) !== fold(song.artists) ? state.artist : song.artists;
     const google = (
         <a
             href={lyricsUrl(song.name, song.artists)}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 inline-flex h-10 items-center rounded-full bg-raised px-4 text-sm font-bold text-ink transition hover:bg-line"
+            className="mt-4 inline-flex h-11 items-center rounded-md bg-line px-4 font-display text-[17px] font-semibold text-ink transition hover:bg-raised"
         >
             {t("Google'da ara")}
         </a>
@@ -179,7 +187,7 @@ function LyricsSheet({
         <div
             role="dialog"
             aria-modal="true"
-            aria-label={t("{name} şarkı sözleri", { name: song.name })}
+            aria-label={t("{name} şarkı sözleri", { name: title })}
             className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6"
             onClick={onClose}
         >
@@ -187,22 +195,19 @@ function LyricsSheet({
                 onClick={(e) => e.stopPropagation()}
                 className="flex h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl border border-line bg-page sm:h-[86dvh] sm:rounded-3xl"
             >
-                <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-4">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-                        <Mic size={18} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-extrabold text-ink">{title}</p>
-                        <p className="truncate text-xs text-muted">{artist}</p>
+                <div className="flex shrink-0 items-start gap-3 border-b border-line py-4 pl-5 pr-3">
+                    <div className="min-w-0 flex-1 pt-1.5">
+                        <p className="line-clamp-2 text-balance font-display text-[30px] font-extrabold leading-none text-ink">{title}</p>
+                        <p className="mt-1.5 truncate font-mono text-[13px] font-medium text-muted">{artist}</p>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label={t("Kapat")}
                         autoFocus
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-raised text-ink transition hover:bg-line"
+                        className="flex size-11 shrink-0 items-center justify-center text-ink transition hover:text-accent"
                     >
-                        <X size={18} />
+                        <X size={22} />
                     </button>
                 </div>
 
@@ -224,7 +229,7 @@ function LyricsSheet({
 
                     {state.status === "ok" && (
                         <>
-                            <p className="mb-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-xl bg-surface px-3 py-2 text-xs text-muted">
+                            <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
                                 <span>
                                     {t.rich("Bu sözler {site} adresinden alınmıştır.", {
                                         site: (
@@ -239,7 +244,6 @@ function LyricsSheet({
                                         ),
                                     })}
                                 </span>
-                                <span aria-hidden>·</span>
                                 <a
                                     href={lyricsUrl(song.name, song.artists)}
                                     target="_blank"
@@ -276,7 +280,7 @@ function LyricsSheet({
                                         setState({ status: "loading" });
                                         setAttempt((a) => a + 1);
                                     }}
-                                    className="mt-4 inline-flex h-10 items-center rounded-full bg-accent px-4 text-sm font-extrabold text-on-accent transition active:scale-95"
+                                    className="mt-4 inline-flex h-11 items-center rounded-md bg-accent px-4 font-display text-[17px] font-extrabold text-on-accent transition active:scale-95"
                                 >
                                     {t("Tekrar dene")}
                                 </button>
@@ -286,7 +290,32 @@ function LyricsSheet({
                     )}
                 </div>
 
+                {song.id && <SaveBar id={song.id} />}
             </div>
+        </div>
+    );
+}
+
+// Pencerenin altında, başparmağın yetiştiği yerde. İstekler açıkken şarkı zaten hemen
+// istenebilir: buton sadece önceden kaydedilmiş şarkıda kalır (listeden çıkarılabilsin).
+function SaveBar({ id }: { id: string }) {
+    const t = useT();
+    const saved = useSavedSongs().has(id);
+    const { requestsOpen } = useSystem();
+    if (requestsOpen && !saved) return null;
+    return (
+        <div className="shrink-0 border-t border-line px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            <button
+                type="button"
+                onClick={() => toggleSaved(id)}
+                aria-pressed={saved}
+                className={`flex h-12 w-full items-center justify-center gap-2 rounded-md font-display text-[19px] font-extrabold transition active:scale-[0.98] ${
+                    saved ? "bg-line text-ink" : "bg-accent text-on-accent"
+                }`}
+            >
+                <Bookmark size={18} fill={saved ? "currentColor" : "none"} />
+                {saved ? t("Kaydedildi") : t("Sonraki sahneye kaydet")}
+            </button>
         </div>
     );
 }

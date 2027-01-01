@@ -11,30 +11,38 @@ export const DICT = {
     "Yorum yap": { en: "Add comment", az: "Şərh yaz" },
     "Dashboard girişi": { en: "Dashboard login", az: "Dashboard-a giriş" },
     "Dil seç": { en: "Choose language", az: "Dil seç" },
-    "Kısa bir mola verdik, birazdan buradayız!": {
-        en: "We're taking a short break. We'll be right back!",
-        az: "Qısa fasilə verdik, bir azdan qayıdırıq!",
+    // Yeni görünüm: bilet şeridi, grup başlığı, setlist (app/components/setlist)
+    "Sahne tarihi yakında": { en: "Next show soon", az: "Çıxış tarixi tezliklə" },
+    "Yeni tarihi Instagram'da duyuruyoruz.": {
+        en: "We announce the next date on Instagram.",
+        az: "Yeni tarixi Instagram-da elan edirik.",
     },
-    "İstekler şu an kapalı, birazdan tekrar açılacak.": {
-        en: "Requests are closed right now, they'll reopen soon.",
-        az: "İstəklər hazırda bağlıdır, bir azdan yenidən açılacaq.",
+    "Şarkını şimdiden seç, sahne başlayınca iste.": {
+        en: "Pick your song now, request it when the show starts.",
+        az: "Mahnını indidən seç, çıxış başlayanda istə.",
     },
-    "Canlı müzik başlayınca istek yapma ve oy verme açılacak.": {
-        en: "Requests and voting open when the live music starts.",
-        az: "Canlı musiqi başlayanda istək və səsvermə açılacaq.",
+    "Birazdan başlıyoruz": { en: "Starting soon", az: "Bir azdan başlayırıq" },
+    "Şimdi sahnedeyiz": { en: "We're on stage", az: "İndi səhnədəyik" },
+    "İstekler açık": { en: "Requests open", az: "İstəklər açıqdır" },
+    "Kısa bir mola": { en: "Short break", az: "Qısa fasilə" },
+    "Birazdan buradayız, istekler yeniden açılacak.": {
+        en: "Back shortly, requests will reopen.",
+        az: "Bir azdan buradayıq, istəklər yenidən açılacaq.",
     },
-    "Sonraki sahne: {x}": { en: "Next show: {x}", az: "Növbəti çıxış: {x}" },
-
-    // Gece kapalıyken büyük Instagram kutusu
-    "Bizi Instagram'da takip edebilirsiniz 😃": {
-        en: "Follow us on Instagram 😃",
-        az: "Bizi Instagram-da izləyə bilərsiniz 😃",
+    "İstekler kapalı": { en: "Requests closed", az: "İstəklər bağlıdır" },
+    "Çalınan şarkılara oy verebilirsin.": {
+        en: "You can vote on the songs we played.",
+        az: "Çalınan mahnılara səs verə bilərsən.",
     },
-    "Yeni sahneler, videolar ve duyurular orada 🎶🎤": {
-        en: "New shows, videos and news are there 🎶🎤",
-        az: "Yeni çıxışlar, videolar və elanlar oradadır 🎶🎤",
-    },
-    "Takip et": { en: "Follow", az: "İzlə" },
+    "{n} gün": { en: ["{n} day", "{n} days"], az: "{n} gün" },
+    "{n} saat": { en: ["{n} hour", "{n} hours"], az: "{n} saat" },
+    "{n} dakika": { en: ["{n} minute", "{n} minutes"], az: "{n} dəqiqə" },
+    kaldı: { en: "to go", az: "qaldı" },
+    "sahne duyuruları ve videolar": { en: "show dates and videos", az: "çıxış elanları və videolar" },
+    "Sonraki sahneye kaydet": { en: "Save for the next show", az: "Növbəti çıxışa saxla" },
+    Kaydedildi: { en: "Saved", az: "Saxlanıldı" },
+    "Kaydettiklerim ({n})": { en: "Saved ({n})", az: "Saxladıqlarım ({n})" },
+    "Hepsini göster": { en: "Show all", az: "Hamısını göstər" },
 
     // Alt menü
     "Ana menü": { en: "Main menu", az: "Əsas menyu" },
@@ -45,7 +53,7 @@ export const DICT = {
     "{n} yeni istek geldi": { en: "{n} new requests", az: "{n} yeni istək gəldi" },
 
     // İstek butonu ve arama
-    "Şarkı İste": { en: "Request a Song", az: "Mahnı istə" },
+    "Repertuvar dışından iste": { en: "Request any other song", az: "Repertuardan kənar istə" },
     "İstekler şu an kapalı": { en: "Requests are closed", az: "İstəklər hazırda bağlıdır" },
     "Sonraki istek hakkın {time} sonra": {
         en: "Next request in {time}",
@@ -56,7 +64,7 @@ export const DICT = {
         az: "İstəyə qoşuldun · {n} nəfər istədi: {name}",
     },
     "İstek gönderildi: {name}": { en: "Request sent: {name}", az: "İstək göndərildi: {name}" },
-    "Şarkı adı yaz": { en: "Type a song name", az: "Mahnının adını yaz" },
+    "Repertuvar dışı şarkı ara": { en: "Search any other song", az: "Repertuardan kənar mahnı axtar" },
     "Şarkı ara": { en: "Search songs", az: "Mahnı axtar" },
     Kapat: { en: "Close", az: "Bağla" },
     "En çok beğenilenler": { en: "Most liked", az: "Ən çox bəyənilənlər" },
@@ -149,10 +157,10 @@ export const DICT = {
     "{n} bekleyen": { en: "{n} waiting", az: "{n} gözləyən" },
     Bekliyor: { en: "Waiting", az: "Gözləyir" },
     Çalınacak: { en: "Coming up", az: "Çalınacaq" },
-    'Henüz istek yok. Yukarıdaki "Şarkı İste" butonuna dokun, şarkını ara ve ilk isteği sen yap.':
+    'Henüz istek yok. Yukarıdaki "Repertuvar dışından iste" butonuna dokun, şarkını ara ve ilk isteği sen yap.':
         {
-            en: 'No requests yet. Tap "Request a Song" above, find your song and be the first.',
-            az: 'Hələ istək yoxdur. Yuxarıdakı "Mahnı istə" düyməsinə toxun, mahnını tap və ilk istəyi sən et.',
+            en: 'No requests yet. Tap "Request any other song" above, find your song and be the first.',
+            az: 'Hələ istək yoxdur. Yuxarıdakı "Repertuardan kənar istə" düyməsinə toxun, mahnını tap və ilk istəyi sən et.',
         },
     "Canlı müzik başlayınca bu gecenin istekleri burada görünecek. O zamana kadar daha önce istenen şarkılara göz atabilirsin.":
         {
@@ -167,10 +175,6 @@ export const DICT = {
     "{n} kişi istedi": {
         en: ["{n} person asked", "{n} people asked"],
         az: "{n} nəfər istədi",
-    },
-    "{likes} beğeni, {dislikes} beğenmeme": {
-        en: "{likes} likes, {dislikes} dislikes",
-        az: "{likes} bəyənmə, {dislikes} bəyənməmə",
     },
     "Senin isteğin": { en: "Your request", az: "Sənin istəyin" },
     "az önce": { en: "just now", az: "indicə" },
@@ -189,30 +193,20 @@ export const DICT = {
         en: "No past requests yet. Requested songs will collect here night by night.",
         az: "Hələ köhnə istək yoxdur. Gecələr keçdikcə istənilən mahnılar burada toplanacaq.",
     },
-    "Ara · {n} şarkı": { en: ["Search · {n} song", "Search · {n} songs"], az: "Axtar · {n} mahnı" },
     "Eski isteklerde ara": { en: "Search past requests", az: "Köhnə istəklərdə axtar" },
     "Aramayı temizle": { en: "Clear search", az: "Axtarışı təmizlə" },
     "Sıralamayı değiştir": { en: "Change sorting", az: "Sıralamanı dəyiş" },
     "En çok istenen": { en: "Most requested", az: "Ən çox istənilən" },
     "En yeni": { en: "Newest", az: "Ən yeni" },
-    '"{q}" daha önce istenmemiş. Yukarıdaki "Şarkı İste" butonundan arayabilirsin.': {
-        en: '"{q}" hasn\'t been requested before. You can find it with "Request a Song" above.',
-        az: '"{q}" əvvəllər istənilməyib. Yuxarıdakı "Mahnı istə" düyməsi ilə axtara bilərsən.',
+    '"{q}" daha önce istenmemiş. Yukarıdaki "Repertuvar dışından iste" butonundan arayabilirsin.': {
+        en: '"{q}" hasn\'t been requested before. You can find it with "Request any other song" above.',
+        az: '"{q}" əvvəllər istənilməyib. Yuxarıdakı "Repertuardan kənar istə" düyməsi ilə axtara bilərsən.',
     },
     "{n} kez istendi": { en: "Requested {n}×", az: "{n} dəfə istənilib" },
     "{n} kez çalındı": { en: "Played {n}×", az: "{n} dəfə çalınıb" },
     Listede: { en: "On the list", az: "Siyahıda" },
 
     // Playlist
-    "Repertuvarda ara · {n} şarkı": {
-        en: ["Search playlist · {n} song", "Search playlist · {n} songs"],
-        az: "Pleylistdə axtar · {n} mahnı",
-    },
-    "Repertuvarda şarkı ara": { en: "Search songs in the playlist", az: "Pleylistdə mahnı axtar" },
-    '"{q}" repertuvarda yok. "Şarkı İste" butonundan isteyebilirsin.': {
-        en: '"{q}" isn\'t in the playlist. You can request it with "Request a Song".',
-        az: '"{q}" pleylistdə yoxdur. "Mahnı istə" düyməsi ilə istəyə bilərsən.',
-    },
     "Playlist şu an yüklenemedi. Birazdan sayfayı yenile; istek listesi çalışmaya devam ediyor.": {
         en: "The playlist couldn't load right now. Refresh in a bit; requests still work.",
         az: "Pleylist hazırda yüklənmədi. Bir azdan səhifəni yenilə; istək siyahısı işləməyə davam edir.",
@@ -253,7 +247,6 @@ export const DICT = {
     },
     "Son gecede çaldıklarımız": { en: "Played at our last show", az: "Son gecədə çaldıqlarımız" },
     "{n} şarkı": { en: ["{n} song", "{n} songs"], az: "{n} mahnı" },
-    "{n}. şarkı": { en: "Song {n}", az: "{n}. mahnı" },
 
     // Anket
     "Oy gönderilemedi. Tekrar dokun.": {
@@ -572,7 +565,6 @@ export const DICT = {
         az: "Şərhin Şərhlər bölməsində hamıya görünür.",
     },
     "Puanın bize ulaştı.": { en: "We got your rating.", az: "Qiymətin bizə çatdı." },
-    "Bizi Instagram'da takip et": { en: "Follow us on Instagram", az: "Bizi Instagram-da izlə" },
     Tamam: { en: "OK", az: "Tamam" },
     "Bize yorum bırak": { en: "Leave us a comment", az: "Bizə şərh yaz" },
     "Bu geceyi nasıl buldun?": { en: "How was tonight?", az: "Bu gecə necə keçdi?" },

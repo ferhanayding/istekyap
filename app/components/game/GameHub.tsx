@@ -296,17 +296,17 @@ export default function GameHub() {
             {joined && round?.prize && round.winner && state.now < round.prize.start + DISPLAY_MS && (
                 <PrizeWheel key={round.id} spin={round.prize} winner={round.winner.name} offset={clock.offset} />
             )}
-            <section className="relative z-10 shrink-0 px-5 pt-2" aria-label={GAME_TITLE}>
-                <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-3">
+            <section className="relative z-10 px-5 py-2" aria-label={GAME_TITLE}>
+                <div className="border-y-2 border-accent py-3">
                     <div className="flex items-center gap-2">
                         <span aria-hidden className="text-base leading-none">🍻</span>
-                        <h2 className="min-w-0 flex-1 truncate text-sm font-extrabold text-ink">{GAME_TITLE}</h2>
-                        <span className="shrink-0 text-xs font-bold text-muted">
+                        <h2 className="min-w-0 flex-1 text-balance font-display text-[22px] font-extrabold leading-none text-ink">{GAME_TITLE}</h2>
+                        <span className="shrink-0 font-mono text-[13px] font-medium text-muted">
                             {count}/{GAME_MAX_PLAYERS}
                         </span>
                     </div>
 
-                    <div className="mt-1 text-xs text-muted" role="status">
+                    <div className="mt-1.5 text-sm text-muted" role="status">
                         {!joined ? (
                             <p>{full ? t("Oyun doldu.") : t("Oyun başlıyor! Hemen katıl 🎉")}</p>
                         ) : round?.status === "running" ? (
@@ -332,7 +332,7 @@ export default function GameHub() {
                             <button
                                 type="button"
                                 onClick={() => setSheet(true)}
-                                className="h-10 flex-1 rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98]"
+                                className="h-11 flex-1 rounded-md font-display bg-accent text-[20px] font-extrabold text-on-accent transition active:scale-[0.98]"
                             >
                                 {t("Katıl")}
                             </button>
@@ -340,7 +340,7 @@ export default function GameHub() {
                             <button
                                 type="button"
                                 onClick={() => setSheet(true)}
-                                className="h-9 flex-1 rounded-full bg-raised text-xs font-extrabold text-ink transition hover:bg-line active:scale-[0.98]"
+                                className="h-11 flex-1 rounded-md font-display bg-raised text-[17px] font-semibold text-ink transition hover:bg-line active:scale-[0.98]"
                             >
                                 {t("İsmi değiştir")}
                             </button>
@@ -352,7 +352,7 @@ export default function GameHub() {
                                     setOpenRound(round.id);
                                     setClosedRound(null);
                                 }}
-                                className="h-9 flex-1 rounded-full bg-raised text-xs font-extrabold text-ink transition hover:bg-line active:scale-[0.98]"
+                                className="h-11 flex-1 rounded-md font-display bg-raised text-[17px] font-semibold text-ink transition hover:bg-line active:scale-[0.98]"
                             >
                                 {round.status === "running"
                                     ? t("Oyuna dön")

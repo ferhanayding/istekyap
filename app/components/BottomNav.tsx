@@ -12,6 +12,7 @@ const ITEMS: { key: Tab; label: MsgKey; Icon: typeof Music2 }[] = [
     { key: "comments", label: "Yorumlar", Icon: MessageSquareText },
 ];
 
+// Başparmağın altında: seçili sekme kehribar çizgi ve parlak yazı, gerisi soluk
 export default function BottomNav({
     tab,
     tabs,
@@ -29,7 +30,7 @@ export default function BottomNav({
     return (
         <nav
             aria-label={t("Ana menü")}
-            className="relative z-30 shrink-0 border-t border-line bg-page px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2"
+            className="relative z-30 shrink-0 border-t border-line bg-page pb-[env(safe-area-inset-bottom)]"
         >
             <ul
                 className="grid"
@@ -43,26 +44,19 @@ export default function BottomNav({
                                 type="button"
                                 onClick={() => onTab(key)}
                                 aria-current={active ? "page" : undefined}
-                                className="group flex w-full flex-col items-center gap-1 rounded-lg py-1"
+                                className={`-mt-px flex h-[60px] w-full flex-col items-center justify-center gap-1 border-t-[3px] transition-colors ${
+                                    active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
+                                }`}
                             >
-                                <span
-                                    className={`relative flex h-8 w-16 items-center justify-center rounded-full transition ${active ? "bg-ink" : "group-hover:bg-raised"
-                                        }`}
-                                >
-                                    <Icon
-                                        size={20}
-                                        className={active ? "text-page" : "text-muted"}
-                                    />
+                                <span className="relative">
+                                    <Icon size={20} />
                                     {key === "requests" && unread > 0 && (
-                                        <span className="absolute -right-0.5 -top-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-xs font-bold leading-[18px] text-on-accent">
+                                        <span className="absolute -top-1.5 left-full -ml-1 min-w-[18px] rounded-md bg-accent px-1 text-center font-mono text-xs font-medium leading-[18px] text-on-accent">
                                             {unread > 9 ? "9+" : unread}
                                         </span>
                                     )}
                                 </span>
-                                <span
-                                    className={`max-w-full truncate text-xs font-bold ${active ? "text-ink" : "text-muted"
-                                        }`}
-                                >
+                                <span className="max-w-full truncate px-1 font-display text-[17px] font-semibold leading-none">
                                     {t(label)}
                                 </span>
                             </button>

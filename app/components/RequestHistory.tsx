@@ -6,6 +6,8 @@ import type { HistorySong } from "@/lib/history-types";
 import type { RequestStatus } from "@/lib/use-request-feed";
 import { useLive } from "@/lib/live-client";
 import { fold } from "@/lib/fold";
+import { scrollToListStart } from "@/lib/scroll";
+import { songTitle } from "@/lib/song-title";
 import { useT } from "@/lib/i18n";
 import { useSharedVotes } from "@/lib/votes-context";
 import { useSystem } from "@/lib/system-context";
@@ -74,7 +76,7 @@ export default function RequestHistory({
         const words = fold(query).split(/\s+/).filter(Boolean);
         const found = words.length
             ? list.filter((s) => {
-                const hay = fold(`${s.name} ${s.artists}`);
+                const hay = fold(`${s.name} ${songTitle(s.name)} ${s.artists}`);
                 return words.every((w) => hay.includes(w));
             })
             : list;
@@ -86,7 +88,7 @@ export default function RequestHistory({
 
     if (failed && !list) {
         return (
-            <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+            <p className="py-5 text-base text-muted">
                 {t("Eski istekler alınamadı.")}{" "}
                 <button
                     type="button"
@@ -103,7 +105,7 @@ export default function RequestHistory({
 
     if (list.length === 0) {
         return (
-            <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+            <p className="py-5 text-base text-muted">
                 {t("Henüz eski istek yok. Geceler geçtikçe istenen şarkılar burada birikir.")}
             </p>
         );
@@ -111,31 +113,35 @@ export default function RequestHistory({
 
     return (
         <>
-            <div className="mb-1 flex shrink-0 items-center gap-2">
-                <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-raised px-3 transition focus-within:bg-line">
-                    <Search size={15} className="shrink-0 text-muted" />
+            <div className="flex items-center gap-3 border-b border-line">
+                <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5">
+                    <Search size={17} className="shrink-0 text-muted" />
                     <input
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onFocus={(e) => scrollToListStart(e.currentTarget, true)}
+                        onChange={(e) => {
+                            setQuery(e.target.value);
+                            scrollToListStart(e.currentTarget);
+                        }}
                         onKeyDown={(e) => {
                             if (e.key === "Escape") setQuery("");
                             if (e.key === "Enter") e.currentTarget.blur();
                         }}
-                        placeholder={t("Ara · {n} şarkı", { n: list.length })}
+                        placeholder={t("Eski isteklerde ara")}
                         aria-label={t("Eski isteklerde ara")}
                         enterKeyHint="search"
                         autoComplete="off"
                         maxLength={100}
-                        className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-faint"
+                        className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-faint"
                     />
                     {query && (
                         <button
                             type="button"
                             onClick={() => setQuery("")}
                             aria-label={t("Aramayı temizle")}
-                            className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-line"
+                            className="flex size-11 shrink-0 items-center justify-center text-muted transition hover:text-ink"
                         >
-                            <X size={14} />
+                            <X size={17} />
                         </button>
                     )}
                 </div>
@@ -143,25 +149,22 @@ export default function RequestHistory({
                     type="button"
                     onClick={() => setSort(sort === "most" ? "recent" : "most")}
                     aria-label={t("Sıralamayı değiştir")}
-                    className="h-9 shrink-0 rounded-lg bg-raised px-3 text-xs font-bold text-ink transition hover:bg-line"
+                    className="h-11 shrink-0 font-display text-[17px] font-semibold text-accent underline decoration-1 underline-offset-4"
                 >
                     {sort === "most" ? t("En çok istenen") : t("En yeni")}
                 </button>
             </div>
 
-            <div
-                data-scroll-list
-                className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
-            >
+            <div>
                 {visible.length === 0 ? (
-                    <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+                    <p className="py-5 text-base text-muted">
                         {system.requestsOpen ? t(
-                            '"{q}" daha önce istenmemiş. Yukarıdaki "Şarkı İste" butonundan arayabilirsin.',
+                            '"{q}" daha önce istenmemiş. Yukarıdaki "Repertuvar dışından iste" butonundan arayabilirsin.',
                             { q: query.trim() }
                         ) : t("Şarkı bulunamadı.")}
                     </p>
                 ) : (
-                    <ul>
+                    <ol>
                         {visible.map((s, idx) => {
                             const status = tonight.get(s.spotify_id);
                             const inList = status === "pending" || status === "approved";
@@ -170,6 +173,7 @@ export default function RequestHistory({
                                     key={s.spotify_id}
                                     as="li"
                                     id={`old-${s.spotify_id}`}
+                                    order={idx + 1}
                                     cover={s.cover}
                                     name={s.name}
                                     artists={s.artists}
@@ -177,11 +181,9 @@ export default function RequestHistory({
                                     meta={
                                         <>
                                             {inList && (
-                                                <span className="font-bold text-accent">{t("Listede")}</span>
+                                                <span className="text-accent">{t("Listede")}</span>
                                             )}
-                                            <span className="font-semibold text-muted">
-                                                {t("{n} kez istendi", { n: s.requests })}
-                                            </span>
+                                            <span>{t("{n} kez istendi", { n: s.requests })}</span>
                                             {s.plays > 0 && (
                                                 <span>{t("{n} kez çalındı", { n: s.plays })}</span>
                                             )}
@@ -191,18 +193,20 @@ export default function RequestHistory({
                                             )}
                                         </>
                                     }
+                                    votes={
+                                        <VoteButtons
+                                            id={s.spotify_id}
+                                            name={s.name}
+                                            likes={votes[s.spotify_id]?.likes ?? 0}
+                                            dislikes={votes[s.spotify_id]?.dislikes ?? 0}
+                                            mine={votes[s.spotify_id]?.mine ?? 0}
+                                            played={system.played.has(s.spotify_id)}
+                                            votingOpen={system.votingOpen}
+                                            onVote={vote}
+                                        />
+                                    }
                                     actions={
                                         <>
-                                            <VoteButtons
-                                                id={s.spotify_id}
-                                                name={s.name}
-                                                likes={votes[s.spotify_id]?.likes ?? 0}
-                                                dislikes={votes[s.spotify_id]?.dislikes ?? 0}
-                                                mine={votes[s.spotify_id]?.mine ?? 0}
-                                                played={system.played.has(s.spotify_id)}
-                                                votingOpen={system.votingOpen}
-                                                onVote={vote}
-                                            />
                                             {status !== "rejected" && (
                                                 <AskButton
                                                     id={s.spotify_id}
@@ -217,7 +221,7 @@ export default function RequestHistory({
                                 />
                             );
                         })}
-                    </ul>
+                    </ol>
                 )}
             </div>
         </>

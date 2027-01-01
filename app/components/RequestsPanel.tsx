@@ -9,7 +9,6 @@ import { CLEAR_SEARCH_EVENT } from "@/lib/scroll";
 import { timeAgo, useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
 import { LyricsButton } from "./LyricsSheet";
-import EqBars from "./EqBars";
 import LoadingTracks from "./LoadingTracks";
 import RequestHistory from "./RequestHistory";
 import AskButton from "./AskButton";
@@ -21,14 +20,14 @@ import VoteButtons from "./VoteButtons";
 type View = "night" | "history";
 
 const BADGE: Record<RequestStatus, { text: MsgKey; className: string }> = {
-    pending: { text: "Bekliyor", className: "bg-raised text-muted" },
+    pending: { text: "Bekliyor", className: "text-ink" },
     approved: {
         text: "Çalınacak",
-        className: "bg-accent/15 text-accent",
+        className: "text-accent",
     },
-    played: { text: "Çalındı", className: "bg-raised text-ink" },
+    played: { text: "Çalındı", className: "text-muted" },
     // Küçük ve sakin: kişi kırılmasın, sebebi anlasın
-    rejected: { text: "Repertuvarımızda yok", className: "bg-raised text-muted text-[11px]" },
+    rejected: { text: "Repertuvarımızda yok", className: "text-muted" },
 };
 
 export default function RequestsPanel({ feed }: { feed: RequestFeed }) {
@@ -62,12 +61,12 @@ export default function RequestsPanel({ feed }: { feed: RequestFeed }) {
     }
 
     return (
-        <section className="relative mt-2 flex min-h-0 flex-1 flex-col px-5">
+        <section>
             {/* Başlık yerine sekmeler: alan listeye kalsın */}
             <div
                 role="tablist"
                 aria-label={t("İstekler")}
-                className="mb-1.5 flex shrink-0 rounded-full bg-raised p-1"
+                className="sticky top-[var(--sabit,0px)] z-10 -mx-5 flex gap-6 border-b-2 border-line bg-page px-5"
             >
                 {(
                     [
@@ -81,27 +80,31 @@ export default function RequestsPanel({ feed }: { feed: RequestFeed }) {
                         role="tab"
                         aria-selected={view === key}
                         onClick={() => show(key)}
-                        className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-extrabold transition ${view === key ? "bg-ink text-page" : "text-muted hover:text-ink"
+                        className={`-mb-0.5 flex h-12 items-center gap-2 border-b-2 font-display text-[22px] font-extrabold leading-none transition-colors ${view === key ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
                             }`}
                     >
                         {key === "night" && live && (
-                            <span className="size-1.5 rounded-full bg-accent" aria-label={t("canlı")} />
+                            <span role="img" className="size-2 rounded-full bg-accent" aria-label={t("canlı")} />
                         )}
                         {label}
                         {key === "night" && !!pendingCount && (
-                            <span className="opacity-70">
-                                · {t("{n} bekleyen", { n: pendingCount })}
+                            <span
+                                role="img"
+                                aria-label={t("{n} bekleyen", { n: pendingCount })}
+                                className="font-mono text-[13px] font-medium text-muted"
+                            >
+                                {pendingCount}
                             </span>
                         )}
                     </button>
                 ))}
             </div>
 
-            <div className={view === "night" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <div className={view === "night" ? "" : "hidden"}>
                 <TonightList feed={feed} onHistory={() => show("history")} />
             </div>
             {historyOpened && (
-                <div className={view === "history" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <div className={view === "history" ? "" : "hidden"}>
                     <RequestHistory tonight={tonight} active={view === "history"} />
                 </div>
             )}
@@ -123,18 +126,15 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
         );
 
     return (
-        <div
-            data-scroll-list
-            className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
-        >
+        <div>
             {items === null ? (
                 <LoadingTracks />
             ) : items.length === 0 ? (
-                <div className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+                <div className="py-5 text-base leading-snug text-muted">
                     {system.requestsOpen ? (
                         <p>
                             {t(
-                                'Henüz istek yok. Yukarıdaki "Şarkı İste" butonuna dokun, şarkını ara ve ilk isteği sen yap.'
+                                'Henüz istek yok. Yukarıdaki "Repertuvar dışından iste" butonuna dokun, şarkını ara ve ilk isteği sen yap.'
                             )}
                         </p>
                     ) : (
@@ -147,7 +147,7 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                             <button
                                 type="button"
                                 onClick={onHistory}
-                                className="mt-3 h-9 rounded-full bg-raised px-4 text-xs font-extrabold text-ink transition hover:bg-line"
+                                className="mt-4 h-11 rounded-md bg-line px-4 font-display text-[17px] font-semibold text-ink transition hover:bg-raised"
                             >
                                 {t("Eski isteklere bak")}
                             </button>
@@ -157,11 +157,11 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
             ) : (
                 <>
                 {canJoin && (
-                    <p className="pb-1 text-xs text-faint">
+                    <p className="pt-3 text-[13px] text-muted">
                         {t('Listedeki bir şarkıyı sen de istiyorsan "Ben de"ye dokun.')}
                     </p>
                 )}
-                <ul>
+                <ol>
                     {items.map((r, idx) => {
                         const badge = BADGE[r.status] ?? BADGE.pending;
                         const playing = system.nowPlaying === r.spotify_id;
@@ -181,38 +181,29 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                                 key={r.id}
                                 as="li"
                                 id={`req-${r.spotify_id}`}
+                                order={idx + 1}
                                 cover={r.cover}
                                 name={r.name}
                                 artists={r.artists}
                                 playing={playing}
                                 dim={r.status === "rejected"}
                                 eager={idx < 8}
-                                // Durum, kaç kişi istediği ve zaman alt satırda: üstte "Ben de" ile
-                                // dört buton yan yana rahat sığsın
+                                // Durum, kaç kişi istediği ve zaman alt satırda: butonlara yer kalsın
                                 meta={
                                     <>
-                                        {playing ? (
-                                            <span className="inline-flex items-center gap-1.5 font-bold text-accent">
-                                                <EqBars />
-                                                {t("Çalıyor")}
-                                            </span>
-                                        ) : (
-                                            <span
-                                                className={`rounded-full px-2 py-px font-bold ${badge.className}`}
-                                            >
-                                                {t(badge.text)}
-                                            </span>
-                                        )}
+                                        <span className={playing ? "text-accent" : badge.className}>
+                                            {playing ? t("Çalıyor") : t(badge.text)}
+                                        </span>
                                         {(r.request_count ?? 1) > 1 && (
                                             <span
                                                 title={t("{n} kişi istedi", { n: r.request_count ?? 1 })}
-                                                className="rounded-full bg-raised px-2 py-px font-extrabold text-ink"
+                                                className="text-ink"
                                             >
                                                 ×{r.request_count}
                                             </span>
                                         )}
                                         {isMine ? (
-                                            <span className="truncate font-bold text-accent">
+                                            <span className="truncate text-accent">
                                                 {t("Senin isteğin")}
                                             </span>
                                         ) : (
@@ -222,18 +213,20 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                                         )}
                                     </>
                                 }
+                                votes={
+                                    <VoteButtons
+                                        id={r.spotify_id}
+                                        name={r.name}
+                                        likes={votes[r.spotify_id]?.likes ?? 0}
+                                        dislikes={votes[r.spotify_id]?.dislikes ?? 0}
+                                        mine={votes[r.spotify_id]?.mine ?? 0}
+                                        played={wasPlayed}
+                                        votingOpen={system.votingOpen}
+                                        onVote={vote}
+                                    />
+                                }
                                 actions={
                                     <>
-                                        <VoteButtons
-                                            id={r.spotify_id}
-                                            name={r.name}
-                                            likes={votes[r.spotify_id]?.likes ?? 0}
-                                            dislikes={votes[r.spotify_id]?.dislikes ?? 0}
-                                            mine={votes[r.spotify_id]?.mine ?? 0}
-                                            played={wasPlayed}
-                                            votingOpen={system.votingOpen}
-                                            onVote={vote}
-                                        />
                                         {joinable && (
                                             <AskButton
                                                 id={r.spotify_id}
@@ -249,7 +242,7 @@ function TonightList({ feed, onHistory }: { feed: RequestFeed; onHistory: () => 
                             />
                         );
                     })}
-                </ul>
+                </ol>
                 </>
             )}
             {/* Gece kapalıyken liste boş kalmasın: son gecede çalınanlar */}

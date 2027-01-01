@@ -7,84 +7,82 @@ import { addedInfo } from "@/lib/added";
 import { useT } from "@/lib/i18n";
 import { LyricsButton } from "./LyricsSheet";
 import AskButton from "./AskButton";
-import EqBars from "./EqBars";
 import SongRow from "./SongRow";
 import VoteButtons from "./VoteButtons";
 
 // memo: oylar ya da çalan şarkı değişince sadece etkilenen satırlar yeniden çizilir
 export default memo(function TrackItem({
     track: t,
+    order,
     likes,
     dislikes,
     mine,
     onVote,
     played,
     votingOpen,
+    requestsOpen,
     playing,
     now,
     showNew,
     eager = false,
 }: {
     track: Track;
+    order: number;
     likes: number;
     dislikes: number;
     mine: MyVote;
     onVote: (id: string, value: 1 | -1) => void;
     played: boolean;
     votingOpen: boolean;
+    requestsOpen: boolean;
     playing: boolean;
     now: number;
-    /** "Yeni" rozeti gösterilsin mi */
+    /** "Yeni" yazısı gösterilsin mi */
     showNew: boolean;
     /** İlk ekranda görünenler hemen, gerisi kaydırdıkça yüklenir */
     eager?: boolean;
 }) {
     const tr = useT();
-    const added = addedInfo(t.addedAt, now);
 
     return (
         <SongRow
+            as="li"
             id={`track-${t.id}`}
+            order={order}
             cover={t.cover}
             coverAlt={tr("{album} kapağı", { album: t.album })}
             name={t.name}
             artists={t.artists}
             playing={playing}
             eager={eager}
-            // Tek rozet, en önemlisi: Çalıyor > Çalındı > Yeni (yan yana iki rozet butonları sıkıştırır)
-            badges={
-                playing ? (
-                    <span className="inline-flex items-center gap-1.5 font-bold text-accent">
-                        <EqBars />
-                        {tr("Çalıyor")}
-                    </span>
-                ) : played ? (
-                    <span className="rounded-full bg-raised px-2 py-px font-bold text-ink">
-                        {tr("Çalındı")}
-                    </span>
-                ) : showNew && added?.isNew ? (
-                    <span className="rounded bg-accent px-1 font-extrabold uppercase text-on-accent">
-                        {tr("Yeni")}
-                    </span>
-                ) : null
+            // Tek kelime, en önemlisi: Çalıyor > Çalındı > Yeni
+            badge={
+                playing
+                    ? tr("Çalıyor")
+                    : played
+                      ? tr("Çalındı")
+                      : showNew && addedInfo(t.addedAt, now)?.isNew
+                        ? tr("Yeni")
+                        : null
+            }
+            votes={
+                <VoteButtons
+                    id={t.id}
+                    name={t.name}
+                    likes={likes}
+                    dislikes={dislikes}
+                    mine={mine}
+                    played={played}
+                    votingOpen={votingOpen}
+                    onVote={onVote}
+                />
             }
             actions={
                 <>
-                    <VoteButtons
-                        id={t.id}
-                        name={t.name}
-                        likes={likes}
-                        dislikes={dislikes}
-                        mine={mine}
-                        played={played}
-                        votingOpen={votingOpen}
-                        onVote={onVote}
-                    />
-                    {/* Çalınmış şarkı bu gece tekrar istenemez: "Çalındı" rozeti yeterli */}
-                    {!played && (
+                    {requestsOpen && !played && (
                         <AskButton id={t.id} name={t.name} artists={t.artists} cover={t.cover} />
                     )}
-                    <LyricsButton name={t.name} artists={t.artists} />
+                    <LyricsButton id={t.id} name={t.name} artists={t.artists} />
                 </>
             }
         />

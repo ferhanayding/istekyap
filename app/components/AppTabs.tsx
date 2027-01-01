@@ -3,6 +3,7 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
     useSyncExternalStore,
@@ -13,6 +14,7 @@ import { useRequestFeed, type RequestItem } from "@/lib/use-request-feed";
 import { useSystem } from "@/lib/system-context";
 import { useMine, useMyRequestAlerts } from "@/lib/my-requests";
 import { CLEAR_SEARCH_EVENT, scrollToTrack } from "@/lib/scroll";
+import { songTitle } from "@/lib/song-title";
 import BottomNav, { type Tab } from "./BottomNav";
 import MiniPlayer from "./MiniPlayer";
 import RequestsPanel from "./RequestsPanel";
@@ -53,7 +55,17 @@ function subscribeTab(cb: () => void) {
 
 const serverTab = (): Tab => "playlist";
 
-export default function AppTabs({ playlist }: { playlist: ReactNode }) {
+// Sayfanın iskeleti. Tek parça kayar: top (bilet, grup adı) yukarı kayıp gider, pinned (istek butonu,
+// oylama, oyun) ekranın üstünde kalır, altında seçili sekme. Mini oynatıcı ve menü hep altta.
+export default function AppTabs({
+    top,
+    pinned,
+    playlist,
+}: {
+    top: ReactNode;
+    pinned: ReactNode;
+    playlist: ReactNode;
+}) {
     const tab = useSyncExternalStore(subscribeTab, readTab, serverTab);
     const [unread, setUnread] = useState(0);
     const toast = useToast();
@@ -67,21 +79,52 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
         ? ["playlist", "requests", "comments"]
         : ["requests", "comments"];
     const tabRef = useRef(activeTab);
+    const boxRef = useRef<HTMLDivElement>(null);
+    const topRef = useRef<HTMLDivElement>(null);
+    const pinnedRef = useRef<HTMLDivElement>(null);
+    // Her sekme kaldığı yeri hatırlar
+    const places = useRef<Partial<Record<Tab, number>>>({});
+    const leftAt = useRef(0);
 
-    useEffect(() => {
+    const goTo = useCallback((next: Tab) => {
+        leftAt.current = boxRef.current?.scrollTop ?? 0;
+        places.current[tabRef.current] = leftAt.current;
+        writeTab(next);
+    }, []);
+
+    // Sekme değişince bilet görünüyorsa yerinde kalır, geçildiyse yeni sekme kaldığı yerden açılır
+    useLayoutEffect(() => {
+        if (tabRef.current === activeTab) return;
         tabRef.current = activeTab;
+        const box = boxRef.current;
+        const head = topRef.current?.offsetHeight ?? 0;
+        if (box) {
+            box.scrollTop =
+                leftAt.current < head ? leftAt.current : Math.max(head, places.current[activeTab] ?? 0);
+        }
     }, [activeTab]);
 
-    const openRequests = useCallback(() => {
-        writeTab("requests");
-        setUnread(0);
+    // Sabit kutunun yüksekliği (oyun ya da oylama açılınca değişir): arama onun altında durur
+    useEffect(() => {
+        const el = pinnedRef.current;
+        if (!el) return;
+        const watch = new ResizeObserver(() =>
+            boxRef.current?.style.setProperty("--sabit", `${el.offsetHeight}px`)
+        );
+        watch.observe(el);
+        return () => watch.disconnect();
     }, []);
+
+    const openRequests = useCallback(() => {
+        goTo("requests");
+        setUnread(0);
+    }, [goTo]);
 
     const handleNew = useCallback(
         (fresh: RequestItem[]) => {
             const text =
                 fresh.length === 1
-                    ? t("Yeni istek: {name}", { name: fresh[0].name })
+                    ? t("Yeni istek: {name}", { name: songTitle(fresh[0].name) })
                     : t("{n} yeni istek geldi", { n: fresh.length });
 
             toast.show(text, {
@@ -101,7 +144,7 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
     useMyRequestAlerts(feed.items, system.nowPlaying);
 
     function openTab(t: Tab) {
-        writeTab(t);
+        goTo(t);
         if (t === "requests") setUnread(0);
     }
 
@@ -122,44 +165,40 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
         setTimeout(() => scrollToTrack(id), 150);
     }
 
-    // Durum gelmeden hangi sekmenin görüneceği belli değil: önce playlist görünüp
-    // sonra kaybolmasın diye iskelet göster
-    if (!system.loaded) {
-        return (
-            <div className="min-h-0 flex-1 overflow-hidden px-5 pt-4" aria-busy="true">
-                <LoadingTracks />
-            </div>
-        );
-    }
+    const panel = (key: Tab, content: ReactNode) => (
+        // Sekmeler açık kalır: aramanı kaybetmezsin ve liste güncellenmeye devam eder
+        <div className={activeTab === key ? "" : "hidden"}>{content}</div>
+    );
 
     return (
         <>
-            {system.nightOpen && activeTab !== "comments" && (
-                <LatestRequest items={feed.items} onSelect={jumpToRequest} />
-            )}
-            {/* Sekmeler açık kalır, böylece playlist aramanı kaybetmezsin ve liste güncellenmeye devam eder */}
-            {showPlaylist && (
-                <div
-                    className={
-                        activeTab === "playlist" ? "flex min-h-0 flex-1 flex-col" : "hidden"
-                    }
-                >
-                    {playlist}
+            <div
+                ref={boxRef}
+                data-scroll-list
+                className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
+            >
+                <div ref={topRef} data-scroll-top>
+                    {top}
                 </div>
-            )}
-            <div
-                className={
-                    activeTab === "requests" ? "flex min-h-0 flex-1 flex-col" : "hidden"
-                }
-            >
-                <RequestsPanel feed={feed} />
-            </div>
-            <div
-                className={
-                    activeTab === "comments" ? "flex min-h-0 flex-1 flex-col" : "hidden"
-                }
-            >
-                <CommentsTab active={activeTab === "comments"} />
+                <div ref={pinnedRef} className="sticky top-0 z-20 bg-page">
+                    {pinned}
+                </div>
+                {/* Kısa listede de bilet kayıp gidebilsin: sekme en az ekran boyu */}
+                <div className="min-h-[calc(100%-var(--sabit,0px))] px-5 pb-8 pt-3">
+                    {!system.loaded ? (
+                        // Hangi sekmenin görüneceği belli değil: önce playlist görünüp sonra kaybolmasın
+                        <LoadingTracks />
+                    ) : (
+                        <>
+                            {system.nightOpen && activeTab !== "comments" && (
+                                <LatestRequest items={feed.items} onSelect={jumpToRequest} />
+                            )}
+                            {showPlaylist && panel("playlist", playlist)}
+                            {panel("requests", <RequestsPanel feed={feed} />)}
+                            {panel("comments", <CommentsTab active={activeTab === "comments"} />)}
+                        </>
+                    )}
+                </div>
             </div>
 
             {system.nowPlaying && (
@@ -175,6 +214,7 @@ export default function AppTabs({ playlist }: { playlist: ReactNode }) {
         </>
     );
 }
+
 function LatestRequest({
     items,
     onSelect,
@@ -201,15 +241,13 @@ function LatestRequest({
         <button
             type="button"
             onClick={() => onSelect(song.spotify_id)}
-            className="mx-5 mt-2 flex shrink-0 items-center gap-2 rounded-xl bg-surface px-3 py-2 text-left hover:bg-raised"
+            className="mb-3 flex w-full items-center gap-3 border-y border-line py-2.5 text-left hover:bg-surface"
         >
             <span className="min-w-0 flex-1">
-                <span className="block text-xs font-bold text-accent">{t("Senin isteğin")}</span>
-                <span className="block truncate text-sm font-semibold">
-                    {song.name} <span className="font-normal text-muted">· {song.artists}</span>
-                </span>
+                <span className="block font-display text-[17px] font-semibold leading-tight text-accent">{t("Senin isteğin")}</span>
+                <span className="block truncate font-mono text-[15px] font-medium">{songTitle(song.name)}</span>
             </span>
-            <span className="max-w-[44%] text-right text-xs font-bold text-muted">{status}</span>
+            <span className="max-w-[44%] text-right font-mono text-[13px] font-medium text-muted">{status}</span>
             <ChevronRight size={16} aria-hidden className="shrink-0 text-muted" />
         </button>
     );

@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useLive } from "@/lib/live-client";
 import { REQUEST_DONE_EVENT } from "@/lib/send-request";
+import { songTitle } from "@/lib/song-title";
 import type { RequestItem } from "@/lib/use-request-feed";
 import type { MineResponse } from "@/lib/visitor-types";
 import { useToast } from "../app/components/Toast";
@@ -127,7 +128,7 @@ export function useMyRequestAlerts(items: RequestItem[] | null, nowPlaying: stri
             if (!ids.has(r.spotify_id)) continue;
             cur.set(r.spotify_id, {
                 state: nowPlaying === r.spotify_id ? "playing" : r.status,
-                name: r.name,
+                name: songTitle(r.name),
             });
         }
         const before = prev.current;

@@ -1,7 +1,6 @@
-import Header from "./components/header";
 import RequestButton from "./components/RequestButton";
-import ClosedBanner from "./components/ClosedBanner";
-import FollowUs from "./components/FollowUs";
+import TicketStrip from "./components/setlist/TicketStrip";
+import BandHeader from "./components/setlist/BandHeader";
 import AppTabs from "./components/AppTabs";
 import PlaylistSection from "./components/PlaylistSection";
 import { SystemProvider } from "@/lib/system-context";
@@ -31,13 +30,22 @@ export default async function Home() {
               <VotesProvider>
                 <LyricsProvider>
                   <MineProvider>
-                    <ClosedBanner />
-                    <Header />
-                    <FollowUs />
-                    <RequestButton />
-                    <PollCard />
-                    <GameHub />
-                    <AppTabs playlist={<PlaylistSection />} />
+                    <AppTabs
+                      top={
+                        <>
+                          <TicketStrip />
+                          <BandHeader />
+                        </>
+                      }
+                      pinned={
+                        <>
+                          <RequestButton />
+                          <PollCard />
+                          <GameHub />
+                        </>
+                      }
+                      playlist={<PlaylistSection />}
+                    />
                   </MineProvider>
                 </LyricsProvider>
               </VotesProvider>

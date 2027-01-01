@@ -8,6 +8,8 @@ import { useT } from "@/lib/i18n";
 import { MAX_SEARCH_LENGTH } from "@/lib/visitor-types";
 import { useSystem } from "@/lib/system-context";
 import { formatWait, useMine, useSecondsLeft } from "@/lib/my-requests";
+import { songTitle } from "@/lib/song-title";
+import { scrollToListStart } from "@/lib/scroll";
 import { useToast } from "./Toast";
 import RequestSheet, { type SentResult } from "./RequestSheet";
 
@@ -28,8 +30,8 @@ export default function RequestButton() {
     // Durum gelmeden butonu gösterme: önce açık görünüp sonra "kapalı"ya dönmesin
     if (!loaded) {
         return (
-            <section className="relative z-20 shrink-0 px-5" aria-busy="true">
-                <div className="h-11 animate-pulse rounded-full bg-raised" />
+            <section className="px-5 py-2" aria-busy="true">
+                <div className="h-12 animate-pulse rounded-md bg-raised" />
             </section>
         );
     }
@@ -83,6 +85,8 @@ function OpenRequestButton() {
         setFailedQ(null);
         setSent(null);
         setOpen(true);
+        // Klavye açılınca sonuçlar arkasında kalmasın: kutu ekranın en üstüne gelir
+        scrollToListStart(inputRef.current, true);
     }
 
     useEffect(() => {
@@ -152,7 +156,7 @@ function OpenRequestButton() {
                         onClick={() => setPicked(s)}
                         disabled={played.has(s.id)}
                         aria-haspopup="dialog"
-                        className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition enabled:hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex w-full items-center gap-3 p-2 text-left transition enabled:hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {s.cover ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -161,14 +165,14 @@ function OpenRequestButton() {
                                 alt=""
                                 width={40}
                                 height={40}
-                                className="size-10 shrink-0 rounded-lg object-cover"
+                                className="size-10 shrink-0 object-cover"
                             />
                         ) : (
-                            <div className="size-10 shrink-0 rounded-lg bg-line" />
+                            <div className="size-10 shrink-0 bg-line" />
                         )}
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold">
-                                {s.name}
+                        <span className="min-w-0 flex-1 font-mono font-medium">
+                            <span className="block truncate text-[15px]">
+                                {songTitle(s.name)}
                             </span>
                             <span className="block truncate text-xs text-muted">
                                 {s.artists}
@@ -176,20 +180,20 @@ function OpenRequestButton() {
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                             {s.likes ? (
-                                <span className="flex items-center gap-1 text-xs font-bold text-muted">
-                                    <ThumbsUp size={12} />
+                                <span className="flex items-center gap-1 font-mono text-xs font-medium text-muted">
+                                    <ThumbsUp size={12} aria-hidden />
                                     {s.likes}
                                 </span>
                             ) : null}
                             {s.inPlaylist && !s.likes && (
-                                <span className="rounded bg-raised px-1.5 py-px text-xs font-bold text-muted">
+                                <span className="font-mono text-xs font-medium text-muted">
                                     {t("Listemizde")}
                                 </span>
                             )}
                             <span
-                                className={`text-xs font-bold ${played.has(s.id)
+                                className={`font-display text-[16px] font-extrabold leading-none ${played.has(s.id)
                                     ? "text-muted"
-                                    : "rounded-full bg-accent px-2.5 py-1 text-on-accent"
+                                    : "rounded-md bg-accent px-3 py-1.5 text-on-accent"
                                     }`}
                             >
                                 {played.has(s.id) ? t("Çalındı") : t("İste")}
@@ -201,15 +205,15 @@ function OpenRequestButton() {
     }
 
     return (
-        <section className="relative z-20 shrink-0 px-5">
-            <div className="relative h-11">
+        <section className="relative z-20 px-5 py-2">
+            <div className="relative h-12">
                 {/* Buton */}
                 <button
                     type="button"
                     onClick={openPanel}
                     inert={open}
                     disabled={waiting}
-                    className={`absolute inset-0 flex w-full items-center justify-between rounded-full px-5 text-sm font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${waiting
+                    className={`absolute inset-0 flex w-full items-center justify-between rounded-md px-4 font-display text-[21px] font-extrabold transition duration-300 ease-out motion-reduce:transition-none ${waiting
                         ? "cursor-not-allowed bg-raised text-muted"
                         : "bg-accent text-on-accent disabled:opacity-70"
                         } ${open ? "scale-95 opacity-0" : "opacity-100 enabled:active:scale-[0.98]"
@@ -217,9 +221,9 @@ function OpenRequestButton() {
                 >
                     <span className="flex items-center gap-2">
                         {waiting ? (
-                            <Timer size={17} />
+                            <Timer size={19} />
                         ) : (
-                            <Plus size={18} strokeWidth={2.5} className="text-on-accent" />
+                            <Plus size={21} strokeWidth={3} />
                         )}
                         {waiting ? (
                             <span>
@@ -232,18 +236,18 @@ function OpenRequestButton() {
                                 })}
                             </span>
                         ) : (
-                            t("Şarkı İste")
+                            t("Repertuvar dışından iste")
                         )}
                     </span>
                     {!waiting && (
-                        <ChevronRight size={18} className="text-on-accent/60" />
+                        <ChevronRight size={20} />
                     )}
                 </button>
 
                 {/* Arama kutusu */}
                 <div
                     inert={!open}
-                    className={`absolute inset-0 flex items-center gap-2 rounded-full bg-raised px-4 transition duration-300 ease-out motion-reduce:transition-none ${open ? "scale-x-100 opacity-100" : "scale-x-90 opacity-0"
+                    className={`absolute inset-0 flex items-center gap-2.5 rounded-md bg-line pl-4 pr-1 transition duration-300 ease-out motion-reduce:transition-none ${open ? "scale-x-100 opacity-100" : "scale-x-90 opacity-0"
                         }`}
                 >
                     {sent ? (
@@ -253,9 +257,9 @@ function OpenRequestButton() {
                                 {sentCount
                                     ? t("İsteğe katıldın · {n} kişi istedi: {name}", {
                                           n: sentCount,
-                                          name: sent.name,
+                                          name: songTitle(sent.name),
                                       })
-                                    : t("İstek gönderildi: {name}", { name: sent.name })}
+                                    : t("İstek gönderildi: {name}", { name: songTitle(sent.name) })}
                             </p>
                         </>
                     ) : (
@@ -266,7 +270,7 @@ function OpenRequestButton() {
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-                                placeholder={t("Şarkı adı yaz")}
+                                placeholder={t("Repertuvar dışı şarkı ara")}
                                 aria-label={t("Şarkı ara")}
                                 maxLength={MAX_SEARCH_LENGTH}
                                 className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-faint"
@@ -277,23 +281,23 @@ function OpenRequestButton() {
                         type="button"
                         onClick={() => setOpen(false)}
                         aria-label={t("Kapat")}
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-line"
+                        className="flex size-11 shrink-0 items-center justify-center text-muted transition hover:text-ink"
                     >
-                        <X size={17} />
+                        <X size={19} />
                     </button>
                 </div>
 
                 {/* Kutu açık ama henüz yazılmadı: kuralı göster */}
                 {open && !sent && !active && suggested.length === 0 && (
-                    <p className="absolute inset-x-0 top-11 rounded-2xl border border-line bg-surface px-4 py-3 text-xs text-muted shadow-2xl">
+                    <p className="absolute inset-x-0 top-12 rounded-2xl border border-line bg-surface px-4 py-3 text-xs text-muted shadow-2xl">
                         {note}
                     </p>
                 )}
 
                 {/* Henüz yazılmadı: en çok beğenilenler önerilir */}
                 {open && !sent && !active && suggested.length > 0 && (
-                    <div className="absolute inset-x-0 top-11 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-2xl">
-                        <p className="px-2 pb-1 pt-1.5 text-xs font-bold uppercase tracking-wider text-faint">
+                    <div className="absolute inset-x-0 top-12 max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-2xl">
+                        <p className="px-2 pb-1 pt-1.5 font-display text-[18px] font-extrabold text-ink">
                             {t("En çok beğenilenler")}
                         </p>
                         <ul>{suggested.map(row)}</ul>
@@ -305,7 +309,7 @@ function OpenRequestButton() {
 
                 {/* Öneriler */}
                 {active && (
-                    <div className="absolute inset-x-0 top-11 max-h-72 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-2xl">
+                    <div className="absolute inset-x-0 top-12 max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-2xl">
                         {blocked ? (
                             <p role="alert" className="p-3 text-sm text-danger">
                                 {t(BLOCKED_MESSAGE)}

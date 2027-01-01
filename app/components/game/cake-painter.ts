@@ -13,7 +13,7 @@ const HEADROOM = 128;
 /** Devrilince üstten bu kadar kat düşer */
 const TUMBLE = 4;
 
-const ACCENT = "#6edba6";
+const ACCENT = "#8fbf7f";
 type Taste = { sponge: string; cream: string; icing: string; dots: string };
 const TASTES: Taste[] = [
     { sponge: "#f0c27e", cream: "#fff6e6", icing: "#f58cae", dots: "#ffffff" },
@@ -84,10 +84,10 @@ export function cakePainter(canvas: HTMLCanvasElement) {
 
     function backdrop(high: number, top: (floor: number) => number, floors: number) {
         if (!g) return;
-        g.fillStyle = "#1a1916";
+        g.fillStyle = "#181715";
         g.fillRect(0, 0, WIDE, high);
         // Arkadaki bar rafları kuleden yavaş kayar
-        g.fillStyle = "#26241f";
+        g.fillStyle = "#201f1c";
         const first = Math.floor((camera * 0.5 - 60) / 130);
         for (let row = Math.max(0, first); row < first + 6; row++) {
             const y = high - 150 - row * 130 + camera * 0.5;
@@ -104,7 +104,7 @@ export function cakePainter(canvas: HTMLCanvasElement) {
         for (let n = 5; n <= floors + 10; n += 5) {
             const y = top(n);
             if (y < -5 || y > high) continue;
-            g.fillStyle = "rgba(110,219,166,0.3)";
+            g.fillStyle = "rgba(143,191,127,0.3)";
             for (let x = 0; x < WIDE; x += 9) g.fillRect(x, y, 4, 1.5);
             g.fillStyle = ACCENT;
             g.fillText(String(n), WIDE - 5, y - 4);

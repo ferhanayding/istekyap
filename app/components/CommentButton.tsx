@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
 import { COMMENT_SENT_EVENT, hasLink } from "@/lib/visitor-types";
 import { SHOW_BAND } from "@/lib/brand";
-import { INSTAGRAM_URL, InstagramIcon } from "./Instagram";
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "./Instagram";
 
 const LABELS: MsgKey[] = ["Çok kötü", "Kötü", "Fena değil", "İyi", "Harika"];
 
@@ -20,7 +20,7 @@ function problem(message: string, name: string): MsgKey | null {
     return null;
 }
 
-export default function CommentButton() {
+export default function CommentButton({ className }: { className: string }) {
     const [open, setOpen] = useState(false);
     const [rating, setRating] = useState(0);
     const [message, setMessage] = useState("");
@@ -114,7 +114,7 @@ export default function CommentButton() {
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-haspopup="dialog"
-                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-extrabold text-on-accent transition hover:brightness-105 active:scale-95"
+                className={className}
             >
                 <MessageSquareText size={15} />
                 <span className="min-[400px]:hidden">{t("Yorum")}</span>
@@ -142,9 +142,9 @@ export default function CommentButton() {
                                 type="button"
                                 onClick={close}
                                 aria-label={t("Kapat")}
-                                className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-raised text-muted transition hover:bg-line"
+                                className="absolute right-2 top-2 flex size-11 items-center justify-center text-muted transition hover:text-ink"
                             >
-                                <X size={17} />
+                                <X size={20} />
                             </button>
 
                             {state === "done" ? (
@@ -154,7 +154,7 @@ export default function CommentButton() {
                                     </span>
                                     <h2
                                         id="yorum-baslik"
-                                        className="mt-4 text-xl font-extrabold tracking-tight"
+                                        className="mt-4 font-display text-[30px] font-extrabold leading-none"
                                     >
                                         {t("Teşekkürler!")}
                                     </h2>
@@ -168,18 +168,18 @@ export default function CommentButton() {
                                             href={INSTAGRAM_URL}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="mt-6 flex h-11 items-center gap-2 rounded-full bg-[linear-gradient(90deg,#833AB4,#C13584_70%,#D6306F)] px-5 text-sm font-bold text-white transition hover:brightness-110 active:scale-95"
+                                            className="mt-5 flex min-h-11 items-center font-display text-[18px] font-semibold text-muted"
                                         >
-                                            <span>
-                                                <InstagramIcon size={17} />
+                                            <span className="text-accent underline decoration-1 underline-offset-4">
+                                                {INSTAGRAM_HANDLE}
                                             </span>
-                                            {t("Bizi Instagram'da takip et")}
+                                            &nbsp;— {t("sahne duyuruları ve videolar")}
                                         </a>
                                     )}
                                     <button
                                         type="button"
                                         onClick={close}
-                                        className="mt-3 h-11 rounded-full bg-accent px-8 text-sm font-extrabold text-on-accent transition active:scale-95"
+                                        className="mt-3 h-12 w-full rounded-md bg-accent font-display text-[20px] font-extrabold text-on-accent transition active:scale-95"
                                     >
                                         {t("Tamam")}
                                     </button>
@@ -188,7 +188,7 @@ export default function CommentButton() {
                                 <form onSubmit={submit} noValidate>
                                     <h2
                                         id="yorum-baslik"
-                                        className="pr-10 text-xl font-extrabold tracking-tight"
+                                        className="pr-10 font-display text-[30px] font-extrabold leading-none"
                                     >
                                         {t("Bize yorum bırak")}
                                     </h2>
@@ -303,7 +303,7 @@ export default function CommentButton() {
                                     <button
                                         type="submit"
                                         disabled={state === "sending"}
-                                        className="mt-4 h-12 w-full rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
+                                        className="mt-4 h-12 w-full rounded-md bg-accent font-display text-[20px] font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
                                     >
                                         {state === "sending" ? t("Gönderiliyor…") : t("Gönder")}
                                     </button>

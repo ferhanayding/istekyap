@@ -7,6 +7,7 @@ import { isBlockedComment } from "@/lib/blocklist";
 import { useT } from "@/lib/i18n";
 import type { MsgKey } from "@/lib/i18n-dict";
 import { sendRequest, type SendResult } from "@/lib/send-request";
+import { songTitle } from "@/lib/song-title";
 import { MAX_REQUEST_NOTE, cleanNote, hasLink } from "@/lib/visitor-types";
 
 export type SheetSong = {
@@ -103,9 +104,9 @@ export default function RequestSheet({
                     type="button"
                     onClick={close}
                     aria-label={t("Kapat")}
-                    className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-raised text-muted transition hover:bg-line"
+                    className="absolute right-2 top-2 flex size-11 items-center justify-center text-muted transition hover:text-ink"
                 >
-                    <X size={17} />
+                    <X size={20} />
                 </button>
 
                 <div className="flex items-center gap-3 pr-10">
@@ -116,17 +117,17 @@ export default function RequestSheet({
                             alt=""
                             width={56}
                             height={56}
-                            className="size-14 shrink-0 rounded-[4px] object-cover"
+                            className="size-14 shrink-0 object-cover"
                         />
                     ) : (
-                        <div className="size-14 shrink-0 rounded-[4px] bg-line" />
+                        <div className="size-14 shrink-0 bg-line" />
                     )}
                     <div className="min-w-0">
-                        <h2 id="istek-baslik" className="truncate text-lg font-extrabold leading-tight">
-                            {song.name}
+                        <h2 id="istek-baslik" className="line-clamp-2 font-display text-[26px] font-extrabold leading-none">
+                            {songTitle(song.name)}
                         </h2>
                         {song.artists && (
-                            <p className="mt-0.5 truncate text-sm text-muted">{song.artists}</p>
+                            <p className="mt-1 truncate font-mono text-[13px] font-medium text-muted">{song.artists}</p>
                         )}
                     </div>
                 </div>
@@ -168,7 +169,7 @@ export default function RequestSheet({
                     <button
                         type="submit"
                         disabled={sending}
-                        className="mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
+                        className="mt-4 flex h-12 w-full items-center justify-center gap-1.5 rounded-md bg-accent font-display text-[20px] font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
                     >
                         {sending ? (
                             t("Gönderiliyor…")

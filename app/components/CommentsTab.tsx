@@ -56,27 +56,24 @@ export default function CommentsTab({ active }: { active: boolean }) {
     }, [load]);
 
     return (
-        <section className="relative mt-2 flex min-h-0 flex-1 flex-col px-5">
+        <section>
             {/* Ortalama ve "Yorum yap" */}
-            <div className="mb-1.5 flex shrink-0 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-                <span className="text-3xl font-extrabold leading-none tracking-tight tabular-nums">
+            <div className="flex items-center gap-4 border-b-2 border-line pb-4 pt-1">
+                <span className="font-display text-[56px] font-extrabold leading-[0.8] tabular-nums">
                     {data && data.count > 0 ? data.average.toFixed(1) : "–"}
                 </span>
                 <span className="min-w-0 flex-1">
-                    <Stars value={data?.average ?? 0} size={14} />
-                    <span className="mt-1 block truncate text-xs text-muted">
+                    <Stars value={data?.average ?? 0} size={16} />
+                    <span className="mt-1 block truncate font-mono text-[13px] font-medium text-muted">
                         {t("{n} değerlendirme", { n: data?.count ?? 0 })}
                     </span>
                 </span>
-                <CommentButton />
+                <CommentButton className="flex h-11 shrink-0 items-center gap-2 rounded-md bg-accent px-3.5 font-display text-[18px] font-extrabold text-on-accent transition active:scale-95" />
             </div>
 
-            <div
-                data-scroll-list
-                className="-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-2 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
-            >
+            <div>
                 {failed && !data ? (
-                    <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+                    <p className="py-5 text-base text-muted">
                         {t("Yorumlar alınamadı.")}{" "}
                         <button
                             type="button"
@@ -89,7 +86,7 @@ export default function CommentsTab({ active }: { active: boolean }) {
                 ) : !data ? (
                     <CommentsLoading />
                 ) : data.items.length === 0 ? (
-                    <p className="mt-2 rounded-lg bg-surface p-4 text-sm text-muted">
+                    <p className="py-5 text-base text-muted">
                         {t("Henüz yorum yok. İlk yorumu sen yaz!")}
                     </p>
                 ) : (
@@ -108,31 +105,15 @@ function CommentItem({ c, now }: { c: PublicComment; now: number }) {
     const t = useT();
     const name = c.name || t("Anonim");
     return (
-        <li className="border-b border-line/60 py-3 last:border-b-0">
-            <div className="flex items-center gap-2.5">
-                <span
-                    aria-hidden
-                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold uppercase ${
-                        c.name ? "bg-accent/15 text-accent" : "bg-raised text-muted"
-                    }`}
-                >
-                    {c.name ? Array.from(c.name)[0] : "?"}
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-ink">{name}</span>
-                    <span className="mt-0.5 flex items-center gap-2">
-                        <Stars value={c.rating} size={11} />
-                        {now > 0 && (
-                            <span className="truncate text-xs text-faint">
-                                {timeAgo(t, c.createdAt, now)}
-                            </span>
-                        )}
-                    </span>
-                </span>
+        <li className="border-b border-line py-4">
+            <p className="whitespace-pre-line break-words text-base leading-normal text-ink">{c.message}</p>
+            <div className="mt-2 flex items-center gap-3 text-muted">
+                <Stars value={c.rating} size={12} />
+                <span className="min-w-0 truncate font-display text-[17px] font-semibold leading-tight">{name}</span>
+                {now > 0 && (
+                    <span className="ml-auto shrink-0 font-mono text-xs font-medium">{timeAgo(t, c.createdAt, now)}</span>
+                )}
             </div>
-            <p className="mt-2 whitespace-pre-line break-words pl-[42px] text-sm leading-relaxed text-ink">
-                {c.message}
-            </p>
         </li>
     );
 }
@@ -174,15 +155,11 @@ function Stars({ value, size }: { value: number; size: number }) {
 
 function CommentsLoading() {
     return (
-        <div className="space-y-3 pt-2" aria-busy="true">
+        <div aria-busy="true">
             {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="flex animate-pulse gap-2.5">
-                    <div className="size-8 shrink-0 rounded-full bg-raised" />
-                    <div className="flex-1 space-y-2 pt-1">
-                        <div className="h-3 w-1/3 rounded bg-raised" />
-                        <div className="h-3 w-5/6 rounded bg-raised" />
-                        <div className="h-3 w-2/3 rounded bg-raised" />
-                    </div>
+                <div key={i} className="animate-pulse space-y-2.5 border-b border-line py-4 motion-reduce:animate-none">
+                    <div className="h-4 w-5/6 bg-line" />
+                    <div className="h-3 w-1/3 bg-line" />
                 </div>
             ))}
         </div>

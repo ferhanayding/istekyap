@@ -458,7 +458,7 @@ function PhoneCase({
             </div>
             {/* Kısa telefonlarda tuşlara yer kalsın: ekran yüksekliğin yarısını geçmez */}
             <div
-                className={`mx-auto shrink-0 rounded-2xl rounded-b-[1.75rem] bg-[#12172f] p-2.5 ${
+                className={`mx-auto shrink-0 rounded-[1rem] rounded-b-[1.75rem] bg-[#12172f] p-2.5 ${
                     tall ? "w-[min(100%,calc((50cqh-48px)*1.25))]" : "w-full"
                 }`}
             >

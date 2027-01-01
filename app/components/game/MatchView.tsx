@@ -206,7 +206,7 @@ export default function MatchView({
                     </div>
                 ) : (
                     <>
-                        <p className="text-xs font-bold uppercase tracking-widest text-accent">
+                        <p className="font-display text-[18px] font-semibold text-accent">
                             {t("Soru {i}/{n}", { i: index + 1, n: match.total })}
                         </p>
                         {open && (
@@ -241,7 +241,7 @@ export default function MatchView({
                                                 aria-pressed={picked}
                                                 className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left transition enabled:active:scale-[0.98] ${
                                                     correct
-                                                        ? "bg-accent text-on-accent"
+                                                        ? "bg-ok text-on-accent"
                                                         : wrongPick
                                                           ? "bg-danger/25 text-ink"
                                                           : picked
@@ -276,7 +276,7 @@ export default function MatchView({
 
                         {/* Kim daha yakın: sayı kutusu ya da doğru cevap */}
                         {kind === "closest" && revealed && (
-                            <div className="mt-4 rounded-2xl bg-accent p-4 text-center text-on-accent">
+                            <div className="mt-4 rounded-2xl bg-ok p-4 text-center text-on-accent">
                                 <p className="text-xs font-bold uppercase tracking-widest opacity-80">{t("Doğru cevap")}</p>
                                 <p className="mt-1 text-3xl font-extrabold tabular-nums [overflow-wrap:anywhere]">
                                     {show(step.answer!)}
@@ -307,7 +307,7 @@ export default function MatchView({
                                 <button
                                     type="submit"
                                     disabled={sending || typed === null}
-                                    className="mt-3 h-12 w-full rounded-full bg-accent text-base font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
+                                    className="mt-3 h-12 w-full rounded-md font-display bg-accent text-[20px] font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                                 >
                                     {t("Gönder")}
                                 </button>
@@ -327,7 +327,7 @@ export default function MatchView({
                         {/* Sonuç: bildi mi, kaç puan aldı */}
                         {revealed && me && (
                             <p
-                                className={`mt-4 text-center text-xl font-extrabold ${myPoints ? "text-accent" : "text-muted"}`}
+                                className={`mt-4 text-center text-xl font-extrabold ${myPoints ? "text-ok" : "text-muted"}`}
                                 role="status"
                             >
                                 {!answered

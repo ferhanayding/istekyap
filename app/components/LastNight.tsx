@@ -32,40 +32,38 @@ export default function LastNight() {
     if (!data || !data.date || data.songs.length === 0) return null;
 
     return (
-        <section className="mt-4">
-            <h2 className="text-sm font-extrabold text-ink">{t("Son gecede çaldıklarımız")}</h2>
-            <p className="mt-0.5 text-xs text-faint">
-                {formatDay(t, data.date)} ·{" "}
-                {t("{n} şarkı", { n: data.songs.length })}
+        <section className="mt-8">
+            <h2 className="font-display text-[28px] font-extrabold leading-none">{t("Son gecede çaldıklarımız")}</h2>
+            <p className="flex justify-between gap-3 border-b-2 border-line pb-2.5 pt-2 font-mono text-[13px] font-medium text-muted">
+                <span>{formatDay(t, data.date)}</span>
+                <span>{t("{n} şarkı", { n: data.songs.length })}</span>
             </p>
-            <ul className="mt-1">
+            <ol>
                 {data.songs.map((s, idx) => (
                     <SongRow
                         key={s.id}
                         as="li"
+                        order={idx + 1}
                         cover={s.cover}
                         name={s.name}
                         artists={s.artists}
                         eager={idx < 6}
-                        meta={<span>{t("{n}. şarkı", { n: idx + 1 })}</span>}
-                        actions={
-                            <>
-                                <VoteButtons
-                                    id={s.id}
-                                    name={s.name}
-                                    likes={votes[s.id]?.likes ?? 0}
-                                    dislikes={votes[s.id]?.dislikes ?? 0}
-                                    mine={votes[s.id]?.mine ?? 0}
-                                    played={system.played.has(s.id)}
-                                    votingOpen={system.votingOpen}
-                                    onVote={vote}
-                                />
-                                <LyricsButton name={s.name} artists={s.artists} />
-                            </>
+                        votes={
+                            <VoteButtons
+                                id={s.id}
+                                name={s.name}
+                                likes={votes[s.id]?.likes ?? 0}
+                                dislikes={votes[s.id]?.dislikes ?? 0}
+                                mine={votes[s.id]?.mine ?? 0}
+                                played={system.played.has(s.id)}
+                                votingOpen={system.votingOpen}
+                                onVote={vote}
+                            />
                         }
+                        actions={<LyricsButton name={s.name} artists={s.artists} />}
                     />
                 ))}
-            </ul>
+            </ol>
         </section>
     );
 }

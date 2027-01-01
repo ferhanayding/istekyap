@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useSystem } from "@/lib/system-context";
 import { formatWait, useMine } from "@/lib/my-requests";
 import { useT } from "@/lib/i18n";
+import { songTitle } from "@/lib/song-title";
 import { useToast } from "./Toast";
 import RequestSheet, { type SentResult } from "./RequestSheet";
 
@@ -12,7 +13,7 @@ import RequestSheet, { type SentResult } from "./RequestSheet";
 // isteğine katılma ("Ben de"). Dokununca not yazılabilen küçük kutu açılır, istek oradan gider.
 export default function AskButton({
     id,
-    name,
+    name: rawName,
     artists,
     cover,
     join = false,
@@ -27,6 +28,7 @@ export default function AskButton({
 }) {
     const { requestsOpen, played: playedTonight } = useSystem();
     const mine = useMine();
+    const name = songTitle(rawName);
     // Bu gece çalındı: tekrar istenemez
     const played = playedTonight.has(id);
     const toast = useToast();
@@ -70,9 +72,9 @@ export default function AskButton({
                         ? t("{name} şarkısını ben de istiyorum", { name })
                         : t("{name} şarkısını iste", { name })
                 }
-                className={`flex h-9 min-w-12 justify-center shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-extrabold transition enabled:active:scale-95 ${
+                className={`relative flex h-9 min-w-12 shrink-0 items-center justify-center gap-1 rounded-md px-3 font-display text-[17px] font-extrabold leading-none transition after:absolute after:-inset-y-1 after:inset-x-0 enabled:active:scale-95 ${
                     done
-                        ? "bg-accent/15 text-accent"
+                        ? "bg-transparent px-1! text-accent"
                         : dim
                           ? "bg-raised text-faint"
                           : "bg-accent text-on-accent disabled:opacity-60"

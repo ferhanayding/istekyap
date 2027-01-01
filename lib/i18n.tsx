@@ -158,6 +158,13 @@ const AZ_DAYS = [
 ];
 const EN_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** "Çarşamba": sahnenin günü, seçili dilde */
+export function formatWeekday(t: T, at: number, timeZone = "Europe/Istanbul"): string {
+    const locale = t.lang === "az" ? "en-US" : t.locale;
+    const day = new Intl.DateTimeFormat(locale, { timeZone, weekday: t.lang === "az" ? "short" : "long" }).format(at);
+    return t.lang === "az" ? (AZ_DAYS[EN_DAYS.indexOf(day)] ?? "") : day;
+}
+
 export function formatDay(t: T, iso: string, timeZone = "Europe/Istanbul"): string {
     const date = new Date(iso);
     if (t.lang !== "az") {

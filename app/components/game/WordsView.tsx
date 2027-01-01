@@ -216,7 +216,7 @@ export default function WordsView({
                             type="button"
                             onClick={() => void send()}
                             disabled={sending || filled === 0}
-                            className="h-12 w-full rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
+                            className="h-12 w-full rounded-md font-display bg-accent text-[20px] font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-50"
                         >
                             {sending ? t("Gönderiliyor…") : t("Bitirdim, gönder")}
                         </button>
@@ -250,7 +250,7 @@ export default function WordsView({
                                         {(finished ? mine?.[c]?.text : draft.words[c]?.trim()) || "—"}
                                     </span>
                                     {finished && (
-                                        <span className={`shrink-0 font-extrabold tabular-nums ${points ? "text-accent" : "text-danger"}`}>
+                                        <span className={`shrink-0 font-extrabold tabular-nums ${points ? "text-ok" : "text-danger"}`}>
                                             {points ? `+${points}` : "0"}
                                         </span>
                                     )}

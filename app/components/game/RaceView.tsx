@@ -98,10 +98,10 @@ export default function RaceView({
                             <span className="w-6 shrink-0 text-right text-sm font-extrabold tabular-nums text-faint">
                                 {rank}
                             </span>
-                            <div className={`relative h-11 flex-1 overflow-hidden rounded-xl bg-raised ${mine ? "ring-2 ring-accent" : ""}`}>
+                            <div className={`relative h-11 flex-1 overflow-hidden rounded-xl bg-raised ${mine ? "ring-2 ring-ok" : ""}`}>
                                 <span
                                     aria-hidden
-                                    className="absolute inset-y-0 right-2 w-1.5 bg-[repeating-linear-gradient(0deg,#f3eee5_0_4px,#121110_4px_8px)] opacity-70"
+                                    className="absolute inset-y-0 right-2 w-1.5 bg-[repeating-linear-gradient(0deg,#f2efe9_0_4px,#111110_4px_8px)] opacity-70"
                                 />
                                 <span
                                     aria-hidden

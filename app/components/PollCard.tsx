@@ -6,6 +6,7 @@ import { useLive } from "@/lib/live-client";
 import { fetchTimed, usePoll } from "@/lib/use-poll";
 import { POLL_RESULT_MS, pollWinner, type Poll } from "@/lib/poll-types";
 import { useT } from "@/lib/i18n";
+import { songTitle } from "@/lib/song-title";
 import { useToast } from "./Toast";
 
 // Hangi ankette neye oy verdim: tarayıcıda durur (oy sayıları herkese aynı gider)
@@ -117,18 +118,18 @@ export default function PollCard() {
     }
 
     return (
-        <section className="relative z-10 shrink-0 px-5 pt-2" aria-label={t("Sıradaki şarkı oylaması")}>
-            <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-3">
+        <section className="relative z-10 px-5 py-2" aria-label={t("Sıradaki şarkı oylaması")}>
+            <div className="border-y-2 border-accent py-3">
                 <div className="flex items-center gap-2">
                     {closed ? (
-                        <Trophy size={16} className="shrink-0 text-accent" />
+                        <Trophy size={19} className="shrink-0 text-accent" />
                     ) : (
-                        <Vote size={16} className="shrink-0 text-accent" />
+                        <Vote size={19} className="shrink-0 text-accent" />
                     )}
-                    <h2 className="min-w-0 flex-1 truncate text-sm font-extrabold text-ink">
+                    <h2 className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold leading-tight text-ink">
                         {closed ? t("Oylama bitti") : t("Sıradaki şarkıyı siz seçin")}
                     </h2>
-                    <span className="shrink-0 text-xs font-bold text-muted">
+                    <span className="shrink-0 font-mono text-[13px] font-medium text-muted">
                         {t("{n} oy", { n: poll.total })}
                     </span>
                     {closed && (
@@ -142,10 +143,10 @@ export default function PollCard() {
                         </button>
                     )}
                 </div>
-                <p className="mt-0.5 text-xs text-muted" role="status">
+                <p className="mt-1 text-sm text-muted" role="status">
                     {closed
                         ? winner
-                            ? t("Kazanan: {name}. Birazdan çalıyoruz.", { name: winner.name })
+                            ? t("Kazanan: {name}. Birazdan çalıyoruz.", { name: songTitle(winner.name) })
                             : t("Bu sefer oy çıkmadı.")
                         : mine
                           ? t("Oyun alındı. Fikrini değiştirmek için başka şarkıya dokun.")
@@ -166,7 +167,7 @@ export default function PollCard() {
                                     aria-pressed={picked}
                                     aria-label={
                                         t("{name}, {artists}: yüzde {pct}", {
-                                            name: o.name,
+                                            name: songTitle(o.name),
                                             artists: o.artists,
                                             pct,
                                         }) + (picked ? t(", senin oyun") : "")
@@ -189,14 +190,14 @@ export default function PollCard() {
                                             alt=""
                                             width={36}
                                             height={36}
-                                            className="relative size-9 shrink-0 rounded-[4px] object-cover"
+                                            className="relative size-9 shrink-0 object-cover"
                                         />
                                     ) : (
-                                        <span className="relative size-9 shrink-0 rounded-[4px] bg-line" />
+                                        <span className="relative size-9 shrink-0 bg-line" />
                                     )}
-                                    <span className="relative min-w-0 flex-1">
-                                        <span className="block truncate text-sm font-bold text-ink">
-                                            {o.name}
+                                    <span className="relative min-w-0 flex-1 font-mono font-medium">
+                                        <span className="block truncate text-[15px] leading-snug text-ink">
+                                            {songTitle(o.name)}
                                         </span>
                                         <span className="block truncate text-xs text-muted">
                                             {o.artists}
@@ -208,7 +209,7 @@ export default function PollCard() {
                                             {t("Oyun")}
                                         </span>
                                     )}
-                                    <span className="relative w-10 shrink-0 text-right text-sm font-extrabold tabular-nums text-ink">
+                                    <span className="relative w-10 shrink-0 text-right font-mono text-sm font-medium tabular-nums text-ink">
                                         %{pct}
                                     </span>
                                 </button>

@@ -223,7 +223,7 @@ export default function CakeView({
                         {hud.note && (
                             <p
                                 className={`absolute inset-x-0 top-3 text-center font-extrabold ${
-                                    hud.note.perfect ? "text-2xl text-accent" : "text-base text-ink"
+                                    hud.note.perfect ? "text-2xl text-ok" : "text-base text-ink"
                                 }`}
                             >
                                 {hud.note.perfect
@@ -252,7 +252,7 @@ export default function CakeView({
                             <div className="absolute inset-x-0 top-6 bg-page/85 py-3 text-center" role="status">
                                 <p
                                     className={`text-3xl font-extrabold ${
-                                        result.end === CAKE_END.sure ? "text-accent" : "text-danger"
+                                        result.end === CAKE_END.sure ? "text-ok" : "text-danger"
                                     }`}
                                 >
                                     {endText[result.end]}

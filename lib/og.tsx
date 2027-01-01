@@ -4,15 +4,15 @@ import { cacheLife } from "next/cache";
 // Sitenin ürettiği görseller (link önizlemesi, gecenin Instagram kartı, iPhone ikonu) için
 // ortak renkler, logo ve yazı tipi. Renkler app/globals.css'teki @theme ile aynı.
 export const OG = {
-    page: "#121110",
-    surface: "#1a1916",
-    raised: "#26241f",
-    line: "#332f29",
-    ink: "#f3eee5",
-    muted: "#b5aea2",
-    faint: "#948d82",
-    accent: "#6edba6",
-    onAccent: "#05200f",
+    page: "#111110",
+    surface: "#181715",
+    raised: "#201f1c",
+    line: "#262522",
+    ink: "#f2efe9",
+    muted: "#9b968c",
+    faint: "#9b968c",
+    accent: "#e08a2e",
+    onAccent: "#111110",
 } as const;
 
 // Ses dalgası + oynat işareti (app/icon.svg ile aynı çizim)

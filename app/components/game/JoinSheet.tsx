@@ -178,7 +178,7 @@ export default function JoinSheet({
                     <button
                         type="submit"
                         disabled={sending}
-                        className="mt-4 h-12 w-full rounded-full bg-accent text-sm font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
+                        className="mt-4 h-12 w-full rounded-md font-display bg-accent text-[20px] font-extrabold text-on-accent transition active:scale-[0.98] disabled:opacity-60"
                     >
                         {sending ? t("Gönderiliyor…") : intro || current ? t("Kaydet") : t("Katıl")}
                     </button>
@@ -186,7 +186,7 @@ export default function JoinSheet({
                         <button
                             type="button"
                             onClick={close}
-                            className="mt-2 h-10 w-full rounded-full text-sm font-bold text-muted transition hover:text-ink"
+                            className="mt-2 h-11 w-full rounded-md font-display text-[17px] font-semibold text-muted transition hover:text-ink"
                         >
                             {t("Şimdi değil")}
                         </button>

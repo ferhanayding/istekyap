@@ -5,7 +5,7 @@ import { Check, Globe } from "lucide-react";
 import { LANGS, setLang, useT } from "@/lib/i18n";
 
 // "Yorum yap"ın yanında: TR / EN / AZ. Seçim telefonda hatırlanır.
-export default function LangSwitch() {
+export default function LangSwitch({ className }: { className: string }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
@@ -36,7 +36,7 @@ export default function LangSwitch() {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={`${t("Dil seç")}: ${current.label}`}
-                className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-raised px-2.5 text-xs font-extrabold text-ink transition hover:bg-line active:scale-95"
+                className={className}
             >
                 <Globe size={14} className="text-muted" />
                 {current.short}
@@ -45,7 +45,7 @@ export default function LangSwitch() {
             {open && (
                 <ul
                     role="menu"
-                    className="absolute right-0 top-10 z-[75] w-44 animate-[toast-in_0.15s_ease-out] rounded-2xl border border-line bg-surface p-1.5 shadow-2xl motion-reduce:animate-none"
+                    className="absolute right-0 top-11 z-[75] w-44 animate-[toast-in_0.15s_ease-out] rounded-2xl border border-line bg-surface p-1.5 shadow-2xl motion-reduce:animate-none"
                 >
                     {LANGS.map((l) => {
                         const active = l.code === t.lang;
@@ -60,7 +60,7 @@ export default function LangSwitch() {
                                         setLang(l.code);
                                         setOpen(false);
                                     }}
-                                    className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-bold transition hover:bg-raised ${
+                                    className={`flex h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-sm font-bold transition hover:bg-raised ${
                                         active ? "text-accent" : "text-ink"
                                     }`}
                                 >

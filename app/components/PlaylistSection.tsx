@@ -12,7 +12,7 @@ async function PlaylistData() {
     });
     if (!playlist) {
         return (
-            <p className="rounded-lg bg-surface p-4 text-sm text-muted">
+            <p className="py-6 text-base text-muted">
                 <T k="Playlist şu an yüklenemedi. Birazdan sayfayı yenile; istek listesi çalışmaya devam ediyor." />
             </p>
         );
@@ -22,17 +22,8 @@ async function PlaylistData() {
 
 export default function PlaylistSection() {
     return (
-        <section className="relative mt-2 flex min-h-0 flex-1 flex-col px-5">
-            <Suspense
-                fallback={
-                    <>
-                        <div className="mb-1 h-9 shrink-0 rounded-lg bg-raised" />
-                        <div className="-mx-5 min-h-0 flex-1 overflow-hidden px-5">
-                            <LoadingTracks />
-                        </div>
-                    </>
-                }
-            >
+        <section>
+            <Suspense fallback={<LoadingTracks />}>
                 <PlaylistData />
             </Suspense>
         </section>
